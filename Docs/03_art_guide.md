@@ -98,7 +98,7 @@
 |---|---|---|---|
 | 용사 v1 | 2026-11-29 | 몸 32×48, 대기 자세 1프레임. 빨간 머리띠·스카프, 은색 갑옷, 파란 튜닉, 금색 장식, 아래로 든 장검 (칼 포함 39×48). 참고 이미지와 겹치지 않게 새로 디자인 | `Art/concept/hero_v1_frame64.png`, `Tools/pixel/hero_concept_v1.py` |
 | 슬라임·골렘 v1 | 2026-11-29 | 크기 확인용 임시 그림 (32×48 기준) | `Art/concept/slime_v1.png`, `golem_v1.png` |
-| 용사 v2 | 2026-11-29 | 몸 46×74·프레임 128×128, 대기 자세 1프레임 (v1을 늘리지 않고 새로 찍음). 재질마다 5단계 명암(빛은 왼쪽 위), 선택적 외곽선, 두 눈·눈썹·코, 가슴 능선·문양·보석, 금색 테두리, 버클, 무릎 보호대, 칼을 앞으로 비스듬히 든 준비 자세. 디자인 확정 전 (사용자 피드백 대기) | `Art/concept/hero_v2_frame128.png`, `Tools/pixel/hero_v2.py` (공용 도구 `Tools/pixel/pixellib.py`), `Docs/images/hero_concept_v2.png` |
+| 용사 v2 | 2026-11-29 | 몸 46×74·프레임 128×128, 대기 자세 1프레임 (v1을 늘리지 않고 새로 찍음). 재질마다 5단계 명암(빛은 왼쪽 위), 선택적 외곽선, 두 눈·눈썹·코, 가슴 능선·문양·보석, 금색 테두리, 버클, 무릎 보호대, 칼을 앞으로 비스듬히 든 준비 자세. **채택** (D58) | `Art/concept/hero_v2_frame128.png`, `Tools/pixel/hero_v2.py` (공용 도구 `Tools/pixel/pixellib.py`), `Docs/images/hero_concept_v2.png` |
 
 ## 8. 참고 이미지 저작권 주의 (R10)
 
