@@ -12,7 +12,7 @@
 | Unity CLI | `~/.unity/bin/unity` (Hub 4가 자동 설치). 프로젝트 생성·빌드·테스트를 명령줄로 실행 | ✅ |
 | 빌드 | IL2CPP, ARM64 (Google Play는 64비트 필수) | 📝 |
 | Android API | 최소·대상 API는 프로젝트 생성 후 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
-| 버전 관리 | Git + **GitHub 비공개 저장소** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토) | ✅ D46 (원격 연결은 Q37 확인 후) |
+| 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
 | iCloud 대응 | 프로젝트가 iCloud와 동기화되는 바탕화면에 있으므로 Unity 캐시 `Library`·`Builds`·`Logs`·`.utmp`는 동기화에서 제외: `xattr -w 'com.apple.fileprovider.ignore#P' 1 <폴더>`. 확인: `fileproviderctl evaluate <폴더>` → `isExcludedFromSync = 1`. `Temp`는 에디터 실행 중에만 생겨 제외하지 못함. `Library`를 지우고 다시 만들면 다시 설정해야 함. 애플이 문서로 안내하는 방법은 아니라 macOS 업데이트 후 다시 확인 | ✅ D47 |
 
 ## 2. 폴더 구조 (루트 ✅ D15 · 내부 구조 📝)
