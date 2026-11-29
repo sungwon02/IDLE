@@ -11,7 +11,7 @@
 | 프로젝트 | `IDLE/Game`, Universal 2D 템플릿 (URP 17.3, 2D 렌더러), Unity Cloud 연결 안 함. 빈 프로젝트 Android 빌드 성공 (APK 36.7MB, arm64-v8a, targetSdk 36) | ✅ 2026-11-29 |
 | Unity CLI | `~/.unity/bin/unity` (Hub 4가 자동 설치). 프로젝트 생성·빌드·테스트를 명령줄로 실행 | ✅ |
 | Xcode | iOS 빌드를 기기에 설치하는 데 필요. **사용자가 App Store에서 설치** (Apple ID 필요). 설치 후 한 번 실행해 추가 구성 요소 설치·라이선스 동의, 터미널에서 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (비밀번호 입력은 사용자가) | ⏳ D51 |
-| iOS 테스트 | 무료 Apple ID(개인 팀)로 사용자 아이폰에 설치 (7일마다 다시 설치해야 하는 등 제한이 있음). 맥의 iOS 시뮬레이터로 Claude가 직접 화면을 확인. TestFlight 배포·출시는 애플 개발자 등록(연 99달러) 후. **2026-11-29 빈 프로젝트를 iPhone 17 시뮬레이터(iOS 27.2)에서 실행 확인** (Unity 기본 파란 화면, 앱 실행 중 확인). **이어서 사용자 아이폰(iPhone 17, iOS 27.2.1)에도 설치·실행 확인** (개인 팀 서명, 기기에서 앱 프로세스 실행 중 확인). 처음 실행 전에 아이폰에서 개발자 앱 "신뢰"가 필요했음 | 시뮬레이터 ✅ · 실기기 ✅ |
+| iOS 테스트 | 무료 Apple ID(개인 팀)로 사용자 아이폰에 설치 (7일마다 다시 설치해야 하는 등 제한이 있음). 맥의 iOS 시뮬레이터로 Claude가 직접 화면을 확인. TestFlight 배포·출시는 애플 개발자 등록(연 99달러) 후. **2026-11-29 빈 프로젝트를 iPhone 17 시뮬레이터(iOS 27.2)에서 실행 확인** (Unity 기본 파란 화면, 앱 실행 중 확인). **이어서 사용자 아이폰(iPhone 17, iOS 27.2.1)에도 설치·실행 확인** (개인 팀 서명, 기기에서 앱 프로세스 실행 중 확인). 처음 실행 전에 아이폰에서 개발자 앱 "신뢰"가 필요했음. 사용자가 아이폰에서 파란 화면을 직접 확인 (D62) | 시뮬레이터 ✅ · 실기기 ✅ |
 | 빌드 | IL2CPP, ARM64 (iOS·Google Play 모두 64비트) | 📝 |
 | Android API | (Android를 추가할 때) 최소·대상 API는 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
 | 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
