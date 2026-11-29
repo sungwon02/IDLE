@@ -7,11 +7,13 @@
 | 항목 | 내용 | 상태 |
 |---|---|---|
 | 엔진 | Unity 6000.3.29f1 (6.3 LTS) | ✅ |
-| 모듈 | Android Build Support, OpenJDK, Android SDK & NDK Tools | ✅ 설치 완료 |
+| 모듈 | Android Build Support, OpenJDK, Android SDK & NDK Tools, **iOS Build Support** | ✅ 설치 완료 (iOS는 2026-11-29 추가, D51) |
 | 프로젝트 | `IDLE/Game`, Universal 2D 템플릿 (URP 17.3, 2D 렌더러), Unity Cloud 연결 안 함. 빈 프로젝트 Android 빌드 성공 (APK 36.7MB, arm64-v8a, targetSdk 36) | ✅ 2026-11-29 |
 | Unity CLI | `~/.unity/bin/unity` (Hub 4가 자동 설치). 프로젝트 생성·빌드·테스트를 명령줄로 실행 | ✅ |
-| 빌드 | IL2CPP, ARM64 (Google Play는 64비트 필수) | 📝 |
-| Android API | 최소·대상 API는 프로젝트 생성 후 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
+| Xcode | iOS 빌드를 기기에 설치하는 데 필요. **사용자가 App Store에서 설치** (Apple ID 필요). 설치 후 한 번 실행해 추가 구성 요소 설치·라이선스 동의, 터미널에서 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (비밀번호 입력은 사용자가) | ⏳ D51 |
+| iOS 테스트 | 무료 Apple ID로 사용자 아이폰에 설치 (7일마다 다시 설치해야 하는 등 제한이 있음). 맥의 iOS 시뮬레이터로 Claude가 직접 화면을 확인. TestFlight 배포·출시는 애플 개발자 등록(연 99달러) 후 | 📝 D51 |
+| 빌드 | IL2CPP, ARM64 (iOS·Google Play 모두 64비트) | 📝 |
+| Android API | (Android를 추가할 때) 최소·대상 API는 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
 | 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
 | iCloud 대응 | 프로젝트가 iCloud와 동기화되는 바탕화면에 있으므로 Unity 캐시 `Library`·`Builds`·`Logs`·`.utmp`는 동기화에서 제외: `xattr -w 'com.apple.fileprovider.ignore#P' 1 <폴더>`. 확인: `fileproviderctl evaluate <폴더>` → `isExcludedFromSync = 1`. `Temp`는 에디터 실행 중에만 생겨 제외하지 못함. `Library`를 지우고 다시 만들면 다시 설정해야 함. 애플이 문서로 안내하는 방법은 아니라 macOS 업데이트 후 다시 확인 | ✅ D47 |
 
@@ -131,27 +133,27 @@ Game/Assets/_Game/
 ### 3.6 화면·해상도 (세로) 📝
 
 - 화면 방향: 세로 고정 (자동 회전 끔).
-- 논리 해상도: **가로 360px 기준**. 가로 720 / 1080 / 1440px 기기에서 정확히 2 / 3 / 4배로 커지므로 픽셀 크기가 고르게 유지된다.
-- 세로 길이는 기기 비율에 따라 640~800px 사이에서 달라진다. 전투 영역은 고정하고, 남는 세로 공간은 아래 UI 패널이 흡수한다.
-- 가로가 정수배로 나누어떨어지지 않는 기기 (예: 1344px)는 내림 배율(3배)로 그리고 좌우 빈 공간은 배경으로 채운다.
+- 논리 해상도 (D51로 iOS가 먼저이므로 이 방식을 기본으로 한다): **배율은 정수(2·3·4배)로 고정하고, 논리 가로는 기기에 맞춰 바뀐다.** 배율 = (기기 가로 ÷ 360)의 정수 부분, 논리 가로 = 기기 가로 ÷ 배율.
+  - 예: 아이폰 15 1179px → 3배, 393 / 아이폰 15 Plus 1290px → 3배, 430 / 아이폰 16 Pro Max 1320px → 3배, 440 / 아이폰 SE 750px → 2배, 375 / Android 1080px → 3배, 360
+  - 픽셀 크기는 고르게 유지된다. 대신 전투 영역과 UI가 가로 폭에 맞춰 늘어나도록 만든다. 아트는 가로 360 기준으로 그리고, 넓은 기기에서는 배경이 더 보인다.
+  - 나누어떨어지지 않는 기기(일부 Android)는 남는 1~2픽셀을 좌우 여백으로 둔다.
+- 세로 길이는 기기 비율에 따라 약 640~960 사이에서 달라진다. 전투 영역은 고정하고, 남는 세로 공간은 아래 UI 패널이 흡수한다.
 - URP의 Pixel Perfect Camera를 쓰고, 모든 스프라이트의 PPU(Pixels Per Unit)를 같게 맞춘다 (32 제안).
 - 노치·펀치홀: UI 최상위에 Safe Area를 적용한다.
 - UI: uGUI(Canvas) + TextMeshPro. UI도 정수배로 키운다.
-- 📝 iOS도 함께 내면 (Q36): 아이폰 가로 픽셀(750·828·1170·1179·1206·1290·1320 등)은 대부분 360의 정수배가 아니다. 그래서 "가로 360 고정 + 남는 폭은 배경"보다 **배율은 정수(2·3배)로 고정하고 논리 가로를 기기에 맞춰 바꾸는 방식**이 낫다 (예: 1179px ÷ 3 = 393, 1290px ÷ 3 = 430, Android 1080px ÷ 3 = 360). 그러면 픽셀 크기는 고르게 유지되고, 대신 전투 영역과 UI가 가로 360~440 사이에서 늘어나도록 만들어야 한다.
 - 한글 픽셀 폰트 후보: 갈무리(Galmuri), 둥근모꼴 — 둘 다 오픈 폰트 라이선스로 알려져 있으나 **사용 전에 라이선스 원문을 확인**하고 `asset_licenses.md`에 기록한다.
 
 ### 3.7 검증 방법
 
 - EditMode 테스트: BigNum, 비용·스탯 공식, 합성, 뽑기 확률 분포, 오프라인 보상, 저장·불러오기·마이그레이션·손상 복구.
 - PlayMode 테스트: 전투 루프 확인 (몇 초 자동 전투 → 골드 증가).
-- 실기기: APK 설치 후 `01_game_design.md` §14 체크리스트를 직접 확인. **테스트 통과만으로 완료 처리하지 않는다.**
-- 테스트 기기 (D37, Q29):
-  - 아이폰: Android 앱(APK)을 실행할 수 없다. iOS로 따로 빌드하면 돌릴 수는 있지만 플랫폼이 달라서 Android 검증이 되지 않는다.
-  - 맥북: Android 에뮬레이터(Android Studio 또는 SDK의 emulator + arm64 시스템 이미지, 수 GB 다운로드)로 설치·실행·조작을 확인한다.
-  - Unity 에디터의 Device Simulator: 설치 없이 노치·화면 비율별 레이아웃을 확인한다 (실제 성능은 알 수 없음).
-  - 출시 전: 실제 Android 폰 1대 이상으로 성능·발열·터치를 확인한다. Google Play 비공개 테스트에도 Android 테스터가 필요하다.
-- 실기기 연결: USB 디버깅 + adb (Unity가 설치한 Android SDK의 platform-tools 사용).
-- 명령줄: `unity build Game --target Android -o <apk 경로>`로 빌드, `unity test Game`으로 테스트 실행 (Unity CLI).
+- 실기기: 사용자 아이폰에 설치해 `01_game_design.md` §14 체크리스트를 직접 확인. **테스트 통과만으로 완료 처리하지 않는다.**
+- 테스트 기기 (D37, D51):
+  - 아이폰 (실기기): Unity가 만든 Xcode 프로젝트를 Xcode로 빌드해 USB 케이블(또는 같은 와이파이)로 설치한다. 무료 Apple ID 서명은 7일마다 다시 설치해야 한다. 아이폰에서 개발자 모드를 켜야 한다 (사용자가).
+  - 맥의 iOS 시뮬레이터: Claude가 직접 실행해 화면을 캡처하고 터치해서 확인한다 (실제 성능·발열은 알 수 없음).
+  - Unity 에디터의 Device Simulator: 설치 없이 노치·화면 비율별 레이아웃을 확인한다.
+  - Android를 추가할 때 (Q29): 맥의 Android 에뮬레이터 + 출시 전 실제 Android 폰. Google Play 비공개 테스트에도 Android 테스터가 필요하다.
+- 명령줄: Android는 `unity build Game --profile Android -o <apk 경로>`. iOS는 빌드 프로필로 Xcode 프로젝트를 만든 뒤 `xcodebuild`로 빌드 (Xcode 설치 후 확정). 테스트는 `unity test Game`.
 - 밸런스: `Tools/`에 밸런스 시뮬레이터를 두고, Domain과 같은 공식으로 "스테이지별 도달 시간"을 계산한다.
 
 ### 3.8 게임 이벤트 (퀘스트·도감·업적용) 📝
