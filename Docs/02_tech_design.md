@@ -11,7 +11,7 @@
 | 프로젝트 | `IDLE/Game`, Universal 2D 템플릿 (URP 17.3, 2D 렌더러), Unity Cloud 연결 안 함. 빈 프로젝트 Android 빌드 성공 (APK 36.7MB, arm64-v8a, targetSdk 36) | ✅ 2026-11-29 |
 | Unity CLI | `~/.unity/bin/unity` (Hub 4가 자동 설치). 프로젝트 생성·빌드·테스트를 명령줄로 실행 | ✅ |
 | Xcode | iOS 빌드를 기기에 설치하는 데 필요. **사용자가 App Store에서 설치** (Apple ID 필요). 설치 후 한 번 실행해 추가 구성 요소 설치·라이선스 동의, 터미널에서 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (비밀번호 입력은 사용자가) | ⏳ D51 |
-| iOS 테스트 | 무료 Apple ID로 사용자 아이폰에 설치 (7일마다 다시 설치해야 하는 등 제한이 있음). 맥의 iOS 시뮬레이터로 Claude가 직접 화면을 확인. TestFlight 배포·출시는 애플 개발자 등록(연 99달러) 후 | 📝 D51 |
+| iOS 테스트 | 무료 Apple ID(개인 팀)로 사용자 아이폰에 설치 (7일마다 다시 설치해야 하는 등 제한이 있음). 맥의 iOS 시뮬레이터로 Claude가 직접 화면을 확인. TestFlight 배포·출시는 애플 개발자 등록(연 99달러) 후. **2026-11-29 빈 프로젝트를 iPhone 17 시뮬레이터(iOS 27.2)에서 실행 확인** (Unity 기본 파란 화면, 앱 실행 중 확인). 실기기는 아직 | 시뮬레이터 ✅ · 실기기 ⏳ |
 | 빌드 | IL2CPP, ARM64 (iOS·Google Play 모두 64비트) | 📝 |
 | Android API | (Android를 추가할 때) 최소·대상 API는 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
 | 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
@@ -153,7 +153,12 @@ Game/Assets/_Game/
   - 맥의 iOS 시뮬레이터: Claude가 직접 실행해 화면을 캡처하고 터치해서 확인한다 (실제 성능·발열은 알 수 없음).
   - Unity 에디터의 Device Simulator: 설치 없이 노치·화면 비율별 레이아웃을 확인한다.
   - Android를 추가할 때 (Q29): 맥의 Android 에뮬레이터 + 출시 전 실제 Android 폰. Google Play 비공개 테스트에도 Android 테스터가 필요하다.
-- 명령줄: Android는 `unity build Game --profile Android -o <apk 경로>`. iOS는 빌드 프로필로 Xcode 프로젝트를 만든 뒤 `xcodebuild`로 빌드 (Xcode 설치 후 확정). 테스트는 `unity test Game`.
+- 명령줄 (`-o`는 절대 경로):
+  - Android: `unity build Game --profile Android -o <apk 절대 경로>`
+  - iOS 시뮬레이터: `unity build Game --target iOS --execute-method IdleGame.EditorTools.BuildCommands.BuildIOSSimulator -o <절대 경로>/Game/Builds/iOS-Simulator` → 만들어진 `Unity-iPhone.xcodeproj`를 Xcode(`xcodebuild`, 스킴 `Unity-iPhone`)로 시뮬레이터용 빌드 → 시뮬레이터에 설치·실행. 첫 빌드는 Unity 약 10분(iOS용 에셋 다시 가져오기 포함) + Xcode 약 5분 걸렸다.
+  - iOS 실기기: 같은 방식에 `BuildIOSDevice`, Xcode 서명은 개인 팀 (실기기 연결 후 확정)
+  - 빌드 스크립트: `Game/Assets/_Game/Editor/Build/BuildCommands.cs`. 번들 ID는 테스트용 임시값 `com.sungwon02.idle` (정식 값은 Q25)
+  - 테스트: `unity test Game`
 - 밸런스: `Tools/`에 밸런스 시뮬레이터를 두고, Domain과 같은 공식으로 "스테이지별 도달 시간"을 계산한다.
 
 ### 3.8 게임 이벤트 (퀘스트·도감·업적용) 📝
