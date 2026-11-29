@@ -1,0 +1,57 @@
+# macOS
+.DS_Store
+
+# ===== Unity 프로젝트 (Game/) — 다시 만들 수 있는 캐시·결과물 =====
+/Game/[Ll]ibrary/
+/Game/[Tt]emp/
+/Game/[Oo]bj/
+/Game/[Bb]uild/
+/Game/[Bb]uilds/
+/Game/[Ll]ogs/
+/Game/[Uu]ser[Ss]ettings/
+/Game/[Mm]emoryCaptures/
+/Game/[Rr]ecordings/
+/Game/.utmp/
+
+# 에셋의 .meta 파일은 항상 포함 (에셋 자체가 무시될 때만 빠짐)
+!/Game/[Aa]ssets/**/*.meta
+
+# 코드 편집기(IDE)가 자동으로 만드는 파일
+/Game/.vs/
+/Game/.vscode/
+/Game/.idea/
+/Game/.gradle/
+/Game/ExportedObj/
+/Game/.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# 빌드 결과물·패키지 파일 (저장소에 올리지 않음)
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+crashlytics-build.properties
+
+# Addressables 빌드 결과
+/Game/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/Game/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Python 보조 스크립트 캐시
+__pycache__/
+*.pyc
