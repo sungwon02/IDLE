@@ -19,7 +19,7 @@
 - Unity 프로젝트는 `Game/` (Universal 2D 템플릿). 문서는 `Docs/`, 아트 원본은 `Art/`, 보조 스크립트는 `Tools/` (그림 생성은 `Tools/pixel/`)
 - Unity CLI: `~/.unity/bin/unity` — Android 빌드는 빌드 프로필 사용 (`unity build Game --profile Android -o <apk 경로>`). CLI는 실패해도 종료 코드 0을 낼 수 있으니 결과물 존재와 로그의 `Build Finished, Result`로 판단. `-o`에는 **절대 경로**를 준다 (상대 경로는 명령을 실행한 폴더 기준이라 엉뚱한 곳에 `Builds`가 생김)
 - 재화: 원 (원 스탯·장비 강화, 원화 단위 만~양, **짧은 표기** 예: 1.23억) + 루비 크리스탈 (뽑기). 원·전투 수치는 `double` 📝, 루비는 `long`. 원 상한 9,999양… (10³² − 1)
-- 픽셀 규격: 캐릭터·동료 몸 **46×74** (애니메이션 프레임 128×128 📝), 화면 논리 해상도 가로 360 (`Docs/03_art_guide.md` §1)
+- 픽셀 규격: 캐릭터·동료 몸 **46×74** (애니메이션 프레임 128×128), 화면 논리 해상도 가로 360 (`Docs/03_art_guide.md` §1)
 - 픽셀 퍼펙트 규칙(`Docs/03_art_guide.md` §3)을 모든 그림에 적용
 - Git: 저장소 루트는 `IDLE/`, 원격은 비공개 저장소 `sungwon02/IDLE` (사용자 개인 계정). 작업은 브랜치에서 하고 main에 바로 커밋하지 않는다. **문서만 바뀐 변경은 커밋한 뒤 바로 main에 합치고(fast-forward) 브랜치를 지운다** (D52). 코드가 바뀐 변경은 main에 합치기 전에 사용자에게 확인한다. 커밋 작성자 이메일은 이 저장소에만 설정돼 있다
 - GitHub 계정: 이 Mac의 GitHub CLI 기본 계정 `Luca-dubu`는 **회사 계정이므로 이 프로젝트에 절대 쓰지 않는다**. git push·pull은 저장소 설정에 고정된 개인 계정(`sungwon02`) 자격 증명을 자동으로 쓰고, gh 명령은 `GH_TOKEN=$(gh auth token -h github.com -u sungwon02) gh ...`로 실행한다. 기본 계정을 바꾸지 않는다
