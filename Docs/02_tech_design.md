@@ -15,14 +15,14 @@
 | 빌드 | IL2CPP, ARM64 (iOS·Google Play 모두 64비트) | 📝 |
 | Android API | (Android를 추가할 때) 최소·대상 API는 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
 | 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
-| iCloud 대응 | 프로젝트가 iCloud와 동기화되는 바탕화면에 있으므로 Unity 캐시 `Library`·`Builds`·`Logs`·`.utmp`는 동기화에서 제외: `xattr -w 'com.apple.fileprovider.ignore#P' 1 <폴더>`. 확인: `fileproviderctl evaluate <폴더>` → `isExcludedFromSync = 1`. `Temp`는 에디터 실행 중에만 생겨 제외하지 못함. `Library`를 지우고 다시 만들면 다시 설정해야 함. 애플이 문서로 안내하는 방법은 아니라 macOS 업데이트 후 다시 확인 | ✅ D47 |
+| 저장 위치 | `/Users/luca/Projects/IDLE` — iCloud 동기화 밖. 바탕화면(iCloud)에 두었을 때 iCloud가 Unity 캐시를 망가뜨려 빌드가 멈췄음 (R18). 동기화 제외 설정(`com.apple.fileprovider.ignore#P`)은 쓰지 않는다 | ✅ D53 |
 
 ## 2. 폴더 구조 (루트 ✅ D15 · 내부 구조 📝)
 
 ⚠️ Unity는 한글이 들어간 경로에서 Android 빌드를 거부한다 (R1). 그래서 루트는 영문 `IDLE`이고, 하위 폴더·파일 이름도 영문으로 짓는다.
 
 ```
-/Users/luca/Desktop/IDLE/   ← 프로젝트 루트 (바탕화면이라 iCloud 동기화됨, Q26)
+/Users/luca/Projects/IDLE/  ← 프로젝트 루트 (iCloud 동기화 밖, D53)
 ├─ CLAUDE.md             작업 규칙
 ├─ Docs/                 설계 문서
 ├─ Art/                  아트 원본 (.aseprite, 무료 에셋 원본, 라이선스 캡처) — Unity 밖에 보관

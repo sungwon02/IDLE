@@ -15,16 +15,15 @@
 
 ## 기본 사실
 - Unity 6.3 LTS (6000.3.29f1), **iOS 먼저** (사용자 아이폰으로 테스트, Android는 같은 코드로 나중에 추가 가능 — Android 설정은 지우지 않음), 세로 화면, 1인 개발
-- 프로젝트 루트: `/Users/luca/Desktop/IDLE`. **경로·파일 이름은 영문만** (한글 경로에서는 Unity Android 빌드가 거부됨)
+- 프로젝트 루트: `/Users/luca/Projects/IDLE`. **경로·파일 이름은 영문만** (한글 경로에서는 Unity Android 빌드가 거부됨). **iCloud가 동기화하는 바탕화면·문서 폴더로 옮기지 않는다** (D53 — 바탕화면에서 iCloud가 Unity 캐시를 망가뜨려 빌드가 멈춘 적 있음)
 - Unity 프로젝트는 `Game/` (Universal 2D 템플릿). 문서는 `Docs/`, 아트 원본은 `Art/`, 보조 스크립트는 `Tools/` (그림 생성은 `Tools/pixel/`)
-- Unity CLI: `~/.unity/bin/unity` — Android 빌드는 빌드 프로필 사용 (`unity build Game --profile Android -o <apk 경로>`). CLI는 실패해도 종료 코드 0을 낼 수 있으니 APK 존재와 로그의 `Build Finished, Result`로 판단
+- Unity CLI: `~/.unity/bin/unity` — Android 빌드는 빌드 프로필 사용 (`unity build Game --profile Android -o <apk 경로>`). CLI는 실패해도 종료 코드 0을 낼 수 있으니 결과물 존재와 로그의 `Build Finished, Result`로 판단. `-o`에는 **절대 경로**를 준다 (상대 경로는 명령을 실행한 폴더 기준이라 엉뚱한 곳에 `Builds`가 생김)
 - 재화: 원 (원 스탯·장비 강화, 원화 단위 만~양, **짧은 표기** 예: 1.23억) + 루비 크리스탈 (뽑기). 원·전투 수치는 `double` 📝, 루비는 `long`. 원 상한 9,999양… (10³² − 1)
 - 픽셀 규격: 캐릭터·동료 몸 **46×74** (애니메이션 프레임 128×128 📝), 화면 논리 해상도 가로 360 (`Docs/03_art_guide.md` §1)
 - 픽셀 퍼펙트 규칙(`Docs/03_art_guide.md` §3)을 모든 그림에 적용
 - Git: 저장소 루트는 `IDLE/`, 원격은 비공개 저장소 `sungwon02/IDLE` (사용자 개인 계정). 작업은 브랜치에서 하고 main에 바로 커밋하지 않는다. **문서만 바뀐 변경은 커밋한 뒤 바로 main에 합치고(fast-forward) 브랜치를 지운다** (D52). 코드가 바뀐 변경은 main에 합치기 전에 사용자에게 확인한다. 커밋 작성자 이메일은 이 저장소에만 설정돼 있다
 - GitHub 계정: 이 Mac의 GitHub CLI 기본 계정 `Luca-dubu`는 **회사 계정이므로 이 프로젝트에 절대 쓰지 않는다**. git push·pull은 저장소 설정에 고정된 개인 계정(`sungwon02`) 자격 증명을 자동으로 쓰고, gh 명령은 `GH_TOKEN=$(gh auth token -h github.com -u sungwon02) gh ...`로 실행한다. 기본 계정을 바꾸지 않는다
 - 사용자는 앱의 터미널 패널에 입력하지 못할 수 있다 → 입력이 필요한 명령은 백그라운드로 실행하고, 인증 코드·주소 같은 필요한 정보는 채팅으로 전달한다
-- iCloud: 바탕화면이 동기화 중. `Game/Library`·`Builds`·`Logs`·`.utmp`는 동기화 제외 상태. `Library`를 지우고 다시 만들면 `xattr -w 'com.apple.fileprovider.ignore#P' 1 <폴더>`를 다시 실행하고 `fileproviderctl evaluate <폴더>`로 `isExcludedFromSync = 1`인지 확인
 - 사용자는 Unity 경험이 없음 → 씬·프리팹은 에디터 자동화 스크립트로 만들고, 사용자가 손으로 연결할 일이 없게 한다
 - 실행 확인은 사용자 아이폰(실기기)과 맥의 iOS 시뮬레이터로 하고, 못 한 부분은 밝힌다. 아이폰으로는 Android 앱을 테스트할 수 없다
 - 화면은 배율 정수 고정 + 논리 가로 360~440 가변 (`Docs/02_tech_design.md` §3.6)
