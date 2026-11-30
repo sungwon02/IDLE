@@ -11,12 +11,13 @@
 - `Docs/01_game_design.md` — 재화·성장·전투·오프라인 보상 설계
 - `Docs/02_tech_design.md` — Unity 구조, 저장, 해상도, 검증 방법
 - `Docs/03_art_guide.md` — 픽셀 규격, 무료 에셋 다듬기, 이미지 작업 방식
+- `Docs/04_balance_sim.md` — 밸런스 시뮬레이션 결과와 조정안 (도구: `Tools/balance/`)
 - `Docs/asset_licenses.md` — 외부 에셋 라이선스 대장
 
 ## 기본 사실
 - Unity 6.3 LTS (6000.3.29f1), **iOS 먼저** (사용자 아이폰으로 테스트, Android는 같은 코드로 나중에 추가 가능 — Android 설정은 지우지 않음), 세로 화면, 1인 개발
 - 프로젝트 루트: `/Users/luca/Projects/IDLE`. **경로·파일 이름은 영문만** (한글 경로에서는 Unity Android 빌드가 거부됨). **iCloud가 동기화하는 바탕화면·문서 폴더로 옮기지 않는다** (D53 — 바탕화면에서 iCloud가 Unity 캐시를 망가뜨려 빌드가 멈춘 적 있음)
-- Unity 프로젝트는 `Game/` (Universal 2D 템플릿). 문서는 `Docs/`, 아트 원본은 `Art/`, 보조 스크립트는 `Tools/` (그림 생성은 `Tools/pixel/`)
+- Unity 프로젝트는 `Game/` (Universal 2D 템플릿). 문서는 `Docs/`, 아트 원본은 `Art/`, 보조 스크립트는 `Tools/` (그림 생성은 `Tools/pixel/`, 밸런스 시뮬레이터는 `Tools/balance/`)
 - iOS 빌드: `unity build Game --target iOS --execute-method IdleGame.EditorTools.BuildCommands.BuildIOSSimulator(또는 BuildIOSDevice) -o <절대 경로>` → 생긴 `Unity-iPhone.xcodeproj`(스킴 `Unity-iPhone`)를 Xcode로 빌드. 시뮬레이터 실행 확인은 iOS 시뮬레이터 도구로 (`Docs/02_tech_design.md` §3.7)
 - Unity CLI: `~/.unity/bin/unity` — Android 빌드는 빌드 프로필 사용 (`unity build Game --profile Android -o <apk 경로>`). CLI는 실패해도 종료 코드 0을 낼 수 있으니 결과물 존재와 로그의 `Build Finished, Result`로 판단. `-o`에는 **절대 경로**를 준다 (상대 경로는 명령을 실행한 폴더 기준이라 엉뚱한 곳에 `Builds`가 생김)
 - 재화: 원 (원 스탯·장비 강화, 원화 단위 만~양, **짧은 표기** 예: 1.23억) + 루비 크리스탈 (뽑기). 원·전투 수치는 `double` 📝, 루비는 `long`. 원 상한 9,999양… (10³² − 1)
