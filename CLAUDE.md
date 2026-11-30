@@ -20,7 +20,8 @@
 - Unity 프로젝트는 `Game/` (Universal 2D 템플릿). 문서는 `Docs/`, 아트 원본은 `Art/`, 보조 스크립트는 `Tools/` (그림 생성은 `Tools/pixel/`, 밸런스 시뮬레이터는 `Tools/balance/`)
 - iOS 빌드: `unity build Game --target iOS --execute-method IdleGame.EditorTools.BuildCommands.BuildIOSSimulator(또는 BuildIOSDevice) -o <절대 경로>` → 생긴 `Unity-iPhone.xcodeproj`(스킴 `Unity-iPhone`)를 Xcode로 빌드. 시뮬레이터 실행 확인은 iOS 시뮬레이터 도구로 (`Docs/02_tech_design.md` §3.7)
 - Unity CLI: `~/.unity/bin/unity` — Android 빌드는 빌드 프로필 사용 (`unity build Game --profile Android -o <apk 경로>`). CLI는 실패해도 종료 코드 0을 낼 수 있으니 결과물 존재와 로그의 `Build Finished, Result`로 판단. `-o`에는 **절대 경로**를 준다 (상대 경로는 명령을 실행한 폴더 기준이라 엉뚱한 곳에 `Builds`가 생김)
-- 재화: 원 (원 스탯·장비 강화, 원화 단위 만~양, **짧은 표기** 예: 1.23억) + 루비 크리스탈 (뽑기). 원·전투 수치는 `double` 📝, 루비는 `long`. 원 상한 9,999양… (10³² − 1)
+- 재화: 원 (원 스탯·장비 강화, 원화 단위 만~극(구·간·정·재·극은 D65), **짧은 표기** 예: 1.23억) + 루비 크리스탈 (뽑기). 원·전투 수치는 `double` 📝, 루비는 `long`. 원 상한 9,999극… (10⁵² − 1)
+- 밸런스: 조정안 A 채택 (D64) — 원 스탯 공격력·체력·치명타 피해는 10레벨마다 강화 증가분 ×1.3, 장비 등급 한 칸 ×1.2, 몬스터 체력 ×1.16·공격력 ×1.13 (`Docs/04_balance_sim.md`)
 - 픽셀 규격: 캐릭터·동료 몸 **46×74** (애니메이션 프레임 128×128), 화면 논리 해상도 가로 360 (`Docs/03_art_guide.md` §1)
 - 픽셀 퍼펙트 규칙(`Docs/03_art_guide.md` §3)을 모든 그림에 적용
 - Git: 저장소 루트는 `IDLE/`, 원격은 비공개 저장소 `sungwon02/IDLE` (사용자 개인 계정). 작업은 브랜치에서 하고 main에 바로 커밋하지 않는다. **문서만 바뀐 변경은 커밋한 뒤 바로 main에 합치고(fast-forward) 브랜치를 지운다** (D52). 코드가 바뀐 변경은 main에 합치기 전에 사용자에게 확인한다. 커밋 작성자 이메일은 이 저장소에만 설정돼 있다

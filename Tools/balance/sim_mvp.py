@@ -3,14 +3,15 @@
 
 Docs/01_game_design.md의 수치로 "켜 두고 계속 플레이하는" 플레이어를 흉내 내서
 스테이지별 도달 시간, 원·루비 흐름, 스탯·장비 성장을 계산한다.
+A = 채택안 (D64, 문서 v5 수치). draft = 이전 문서(v4) 수치, B = 비교용 조정안.
 
 실행 (프로젝트 루트에서):
-    python3 -I Tools/balance/sim_mvp.py                          # 초안, 10회
+    python3 -I Tools/balance/sim_mvp.py                          # 채택안 A, 10회
     python3 -I Tools/balance/sim_mvp.py --variant all --runs 20 --max-hours 60 --jobs 8 --json out.json
     python3 -I Tools/balance/sim_mvp.py --variant A --set monster.hp_g=1.17   # 수치 하나 바꿔 보기
     그래프·표: Tools/balance/report_chart.py (보고서 Docs/04_balance_sim.md)
 
-- 수치는 DRAFT(문서 그대로)와 VARIANTS(조정안)에 있다.
+- 수치는 DRAFT(이전 문서 v4)와 VARIANTS(채택안 A·조정안 B)에 있다.
 - 문서에 아직 없는 값은 ASSUMPTIONS에 모아 두었다 (보고서에 그대로 싣는다).
 - 게임 코드가 아니라 숫자 검증용 도구다. 게임의 공식은 나중에 Unity 쪽 순수 C# 전투 계산에 둔다.
 """
@@ -27,9 +28,9 @@ STAT_KO = {"atk": "공격력", "hp": "체력", "crit_rate": "치명타 확률", 
 COMP_KEY = {"atk": "atk_base", "hp": "hp_base", "crit_rate": "cr", "crit_dmg": "cd", "atk_speed": "aspd",
             "move_speed": "ms", "won_gain": "wg", "exp_gain": "eg"}
 
-# ------------------------------------------------------------------ 초안: 문서 v4 그대로 (2026-11-30)
+# ------------------------------------------------------------------ 이전 초안: 문서 v4 수치 (비교용)
 DRAFT = {
-    "name": "초안 (문서 그대로)",
+    "name": "이전 초안 (문서 v4)",
     "stats": {
         # 기본값, 1레벨당, 첫 강화 비용(원), 비용 증가율, 최대 레벨
         "atk":        {"base": 10.0,  "step": 2.0,   "cost0": 10,  "growth": 1.05,  "max": None},
@@ -78,6 +79,7 @@ ASSUMPTIONS = [
 W_WON, W_EXP, W_MS = 0.6, 0.2, 0.3      # 원 쓰는 방식의 경제 가중치
 SOFTMIN_K = 4.0
 DEATH_PENALTY = 2.0
+WON_CAP = 1e52                           # 원 상한 9,999극… (10⁵² − 1, D65). double로는 1e52와 같음
 TRAVEL_BASE = 1.5
 MOB_HIT_PER_SEC = 1.0
 
@@ -95,12 +97,12 @@ def derive(base, name, changes):
     return cfg
 
 
-# 조정안 — 보고서(Docs/04_balance_sim.md)와 함께 본다. 모두 📝 (사용자 확정 전)
+# 보고서(Docs/04_balance_sim.md)와 함께 본다. A는 채택안 (D64) = 지금 문서(v5) 수치
 _MILESTONE = {"milestone.atk": [10, 1.3], "milestone.hp": [10, 1.3], "milestone.crit_dmg": [10, 1.3]}
 VARIANTS = {
     "draft": DRAFT,
-    # 추천: 원 스탯 구간 배율 + 장비 등급 차이 줄이기 + 몬스터 성장 올리기
-    "A": derive(DRAFT, "조정안 A (추천)", {**_MILESTONE, "equip.eq_g": 1.2,
+    # 채택 (D64): 원 스탯 구간 배율 + 장비 등급 차이 줄이기 + 몬스터 성장 올리기
+    "A": derive(DRAFT, "조정안 A (채택, D64)", {**_MILESTONE, "equip.eq_g": 1.2,
                                        "monster.hp_g": 1.16, "monster.atk_g": 1.13}),
     # 장비 등급 차이는 그대로 두는 안
     "B": derive(DRAFT, "조정안 B (장비 그대로)", {**_MILESTONE, "monster.hp_g": 1.18, "monster.atk_g": 1.15}),
@@ -274,7 +276,7 @@ class Player:
     def add_won(self, amount):
         amount *= self.val("won_gain")
         self.log["won_earned"] += amount
-        self.won = min(1e32, self.won + amount)
+        self.won = min(WON_CAP, self.won + amount)
         self.log["max_won"] = max(self.log["max_won"], self.won)
 
     def add_ruby(self, n, src):
@@ -496,7 +498,7 @@ def config_for(name, changes):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--variant", default="draft", help="draft, A, B 또는 all")
+    ap.add_argument("--variant", default="A", help="A(채택안), draft(이전 v4), B 또는 all")
     ap.add_argument("--runs", type=int, default=10, help="회차 수 (뽑기 운이 회차마다 다름)")
     ap.add_argument("--max-stage", type=int, default=100)
     ap.add_argument("--max-hours", type=float, default=48.0)
