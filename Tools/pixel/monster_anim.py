@@ -20,8 +20,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import monsters_v2 as M  # noqa: E402  팔레트·컨셉 기준
 from hero_anim import apng_bytes  # noqa: E402
-from pixellib import (Canvas, mask_ellipse, mask_polygon, mask_segment,  # noqa: E402
-                      outline_sprite, shade_regions)
+from pixellib import Canvas  # noqa: E402
+from rig import Stage, render as rig_render  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ART = os.path.join(ROOT, "Art", "monsters")
@@ -38,140 +38,12 @@ ANIM_ORDER = [("idle", "대기·이동", True, [150, 150, 150, 150]),
 HIT_FRAME = 2                                    # 공격 판정 프레임 (0부터, 모든 종 같음)
 
 
-# ---------------------------------------------------------------- 좌표 변환·도형
-class Xf:
-    """(x, y) → pv 기준 (sx, sy)배 → pv 기준 rot도 회전(화면에서 반시계 +) → (dx, dy) 이동 → 부모 변환."""
-
-    def __init__(self, dx=0.0, dy=0.0, rot=0.0, pv=(0.0, 0.0), sx=1.0, sy=1.0, parent=None):
-        self.dx, self.dy, self.rot, self.pv, self.sx, self.sy, self.parent = dx, dy, rot, pv, sx, sy, parent
-        a = math.radians(rot)
-        self.c, self.s = math.cos(a), math.sin(a)
-
-    def p(self, x, y):
-        u, v = (x - self.pv[0]) * self.sx, (y - self.pv[1]) * self.sy
-        if self.rot:
-            u, v = u * self.c + v * self.s, -u * self.s + v * self.c
-        x, y = self.pv[0] + u + self.dx, self.pv[1] + v + self.dy
-        return self.parent.p(x, y) if self.parent else (x, y)
-
-    def plain(self):
-        ok = (not self.rot and self.sx == 1 and self.sy == 1
-              and float(self.dx).is_integer() and float(self.dy).is_integer())
-        return ok and (self.parent.plain() if self.parent else True)
-
-    def scale(self):
-        s = math.sqrt(abs(self.sx * self.sy))
-        return s * (self.parent.scale() if self.parent else 1.0)
-
-
-def shape_mask(xf, s):
-    kind = s[0]
-    if kind == "poly":
-        return mask_polygon(W, H, [xf.p(x, y) for x, y in s[1]])
-    if kind == "ell":
-        _, cx, cy, rx, ry = s
-        if xf.plain():
-            x, y = xf.p(cx, cy)
-            return mask_ellipse(W, H, x, y, rx, ry)
-        n = 32
-        return mask_polygon(W, H, [xf.p(cx + rx * math.cos(2 * math.pi * k / n), cy + ry * math.sin(2 * math.pi * k / n))
-                                   for k in range(n)])
-    _, x0, y0, x1, y1, r = s
-    a, b = xf.p(x0, y0), xf.p(x1, y1)
-    return mask_segment(W, H, a[0], a[1], b[0], b[1], r * xf.scale())
-
-
-def evaluate(rig, pose, root_dy=0.0):
-    ro = pose.get("root", {})
-    root = Xf(ro.get("dx", 0), ro.get("dy", 0) + root_dy, ro.get("rot", 0), rig["root_pv"], ro.get("sx", 1), ro.get("sy", 1))
-    world = Xf(0, root_dy)
-    defs = {d["name"]: d for d in rig["parts"]}
-    over, detach = pose.get("parts", {}), pose.get("detach", {})
-    xfs = {}
-
-    def xf_of(name):
-        if name not in xfs:
-            d = defs[name]
-            if name in detach:
-                o, parent = detach[name], world
-            else:
-                o = over.get(name, {})
-                parent = world if d.get("world") else (xf_of(d["parent"]) if d.get("parent") else root)
-            xfs[name] = Xf(o.get("dx", 0), o.get("dy", 0), o.get("rot", 0), d.get("pivot", (0.0, 0.0)),
-                           o.get("sx", 1), o.get("sy", 1), parent)
-        return xfs[name]
-
-    for n in defs:
-        xf_of(n)
-    return xfs
-
-
-def build(rig, pose, pal, root_dy=0.0, clip=True):
-    xfs = evaluate(rig, pose, root_dy)
-    show, hide = set(pose.get("show", [])), set(pose.get("hide", []))
-    regions = []
-    back = pose.get("back", [])
-    parts = [d for d in rig["parts"] if d["name"] in back] + [d for d in rig["parts"] if d["name"] not in back]
-    for d in parts:
-        if not d.get("shapes") or (d.get("hidden") and d["name"] not in show) or d["name"] in hide:
-            continue
-        m = set()
-        for s in d["shapes"]:
-            m |= shape_mask(xfs[d["name"]], s)
-        if clip:
-            m = {p for p in m if p[1] <= GROUND}
-        ramp = pal[d["ramp"]] if isinstance(d["ramp"], str) else d["ramp"]
-        r = dict(name=d["name"], mask=m, ramp=ramp, base=d.get("base", 2))
-        r.update(d.get("kw", {}))
-        regions.append(r)
-    return regions, xfs
-
-
-def apply_ops(cv, name_at, xfs, ops):
-    def ok(q, owners):
-        return owners is None or name_at.get(q) in owners
-
-    for op in ops:
-        kind, part = op[0], op[1]
-        xf = xfs[part]
-        if kind == "pts":
-            _, _, pts, color, owners = op
-            for (x, y) in pts:
-                X, Y = xf.p(x + 0.5, y + 0.5)
-                q = (math.floor(X), math.floor(Y))
-                if ok(q, owners):
-                    cv.set(q[0], q[1], color)
-        elif kind == "line":
-            _, _, (x0, y0, x1, y1), color, owners = op
-            a, b = xf.p(x0 + 0.5, y0 + 0.5), xf.p(x1 + 0.5, y1 + 0.5)
-            for q in M.line(math.floor(a[0]), math.floor(a[1]), math.floor(b[0]), math.floor(b[1])):
-                if ok(q, owners):
-                    cv.set(q[0], q[1], color)
-        else:                                                    # stamp: 기준점만 옮기고 무늬는 그대로
-            _, _, (ax, ay), pattern, owners = op
-            X, Y = xf.p(ax + 0.5, ay + 0.5)
-            bx, by = math.floor(X), math.floor(Y)
-            for (dx, dy, color) in pattern:
-                q = (bx + dx, by + dy)
-                if ok(q, owners):
-                    cv.set(q[0], q[1], color)
+# ---------------------------------------------------------------- 그리기 (공용 리그 도구, rig.py)
+STAGE = Stage(W, H, GROUND)
 
 
 def render(rig, pose, pal):
-    if pose.get("ground"):                                       # 쓰러진 자세: 가장 낮은 점을 땅(95)에 맞춤
-        regions, _ = build(rig, pose, pal, clip=False)
-        skip = set(rig.get("noground", []))
-        low = max(y for r in regions if r["name"] not in skip for (_, y) in r["mask"])
-        regions, xfs = build(rig, pose, pal, root_dy=GROUND - low)
-    else:
-        regions, xfs = build(rig, pose, pal)
-    colors, owner = shade_regions(W, H, regions)
-    cv = Canvas(W, H)
-    for (x, y), c in colors.items():
-        cv.set(x, y, c)
-    apply_ops(cv, {p: regions[i]["name"] for p, i in owner.items()}, xfs, rig["details"](pose, pal))
-    outline_sprite(cv, {p: regions[i]["ramp"] for p, i in owner.items()}, OUTLINE)
-    return cv
+    return rig_render(STAGE, rig, pose, pal, OUTLINE)
 
 
 # ---------------------------------------------------------------- 표정 무늬 (기준점 = 눈 맨 위 가운데)
