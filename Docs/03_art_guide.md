@@ -102,7 +102,7 @@
 | 용사 v1 | 2026-11-29 | 몸 32×48, 대기 자세 1프레임. 빨간 머리띠·스카프, 은색 갑옷, 파란 튜닉, 금색 장식, 아래로 든 장검 (칼 포함 39×48). 참고 이미지와 겹치지 않게 새로 디자인 | `Art/concept/hero_v1_frame64.png`, `Tools/pixel/hero_concept_v1.py` |
 | 슬라임·골렘 v1 | 2026-11-29 | 크기 확인용 임시 그림 (32×48 기준) | `Art/concept/slime_v1.png`, `golem_v1.png` |
 | 용사 v2 | 2026-11-29 | 몸 46×74·프레임 128×128, 대기 자세 1프레임 (v1을 늘리지 않고 새로 찍음). 재질마다 5단계 명암(빛은 왼쪽 위), 선택적 외곽선, 두 눈·눈썹·코, 가슴 능선·문양·보석, 금색 테두리, 버클, 무릎 보호대, 칼을 앞으로 비스듬히 든 준비 자세. **채택** (D58) | `Art/concept/hero_v2_frame128.png`, `Tools/pixel/hero_v2.py` (공용 도구 `Tools/pixel/pixellib.py`), `Docs/images/hero_concept_v2.png` |
-| 용사 v2 애니메이션 초안 v1 | 2026-11-30 | 22프레임 (대기 4 · 달리기 6 · 공격 5 · 피격 2 · 사망 5), 칸 128×128·피벗 발밑 중앙. 완성된 그림을 돌리지 않고 부위 도형을 자세마다 다시 찍음 (팔·다리는 관절 위치 계산, 쓰러지는 장면만 도형을 기울임). 대기 자세는 v2와 거의 같음 (팔·칼 손잡이 주변 일부만 다름). 피드백 대기 | `Art/hero/hero_v2_anim_sheet.png`, `Art/hero/hero_v2_anim.json`, `Tools/pixel/hero_anim.py`, `Docs/images/hero_anim_v1.png` (검토용), `Docs/images/hero_anim_v1_preview.png` (움직이는 APNG) |
+| 용사 v2 애니메이션 초안 v1 | 2026-11-30 | 22프레임 (대기 4 · 달리기 6 · 공격 5 · 피격 2 · 사망 5), 칸 128×128·피벗 발밑 중앙. 완성된 그림을 돌리지 않고 부위 도형을 자세마다 다시 찍음 (팔·다리는 관절 위치 계산, 쓰러지는 장면만 도형을 기울임). 대기 자세는 v2와 거의 같음 (팔·칼 손잡이 주변 일부만 다름). **main에 합침** (D66), 세부 수정은 실기기 확인 후 | `Art/hero/hero_v2_anim_sheet.png`, `Art/hero/hero_v2_anim.json`, `Tools/pixel/hero_anim.py`, `Docs/images/hero_anim_v1.png` (검토용), `Docs/images/hero_anim_v1_preview.png` (움직이는 APNG) |
 
 ## 8. 참고 이미지 저작권 주의 (R10)
 
