@@ -98,10 +98,10 @@ KING_SLIME = boss_rig(MA.SLIME_RIG, king_slime_details, after={"body": [
     deco("blush_n", [("ell", 39.7, 89.4, 1.3, 0.75)], BLUSH, "body"),
     deco("blush_f", [("ell", 52.4, 89.4, 1.2, 0.7)], BLUSH, "body"),
     part("crown", [("poly", [(43, 79.6), (43.4, 73.8), (45.6, 76.6), (47.6, 70.8), (49.6, 76), (51.6, 71.2),
-                             (53.4, 76.4), (55.4, 73.6), (55.6, 79.8), (49.4, 78.8)])], GOLD, "body"),
-    deco("gem_c", [("ell", 49.6, 77.4, 1.0, 1.0)], GEM_RED, "body"),
-    deco("gem_l", [("ell", 45.3, 77.9, 0.7, 0.7)], GEM_BLUE, "body"),
-    deco("gem_r", [("ell", 53.8, 78.1, 0.7, 0.7)], GEM_BLUE, "body")]})
+                             (53.4, 76.4), (55.4, 73.6), (55.6, 79.8), (49.4, 78.8)])], GOLD, "body", pivot=(49.3, 75.5)),
+    deco("gem_c", [("ell", 49.6, 77.4, 1.0, 1.0)], GEM_RED, "crown"),
+    deco("gem_l", [("ell", 45.3, 77.9, 0.7, 0.7)], GEM_BLUE, "crown"),
+    deco("gem_r", [("ell", 53.8, 78.1, 0.7, 0.7)], GEM_BLUE, "crown")]})
 
 
 # ---------------------------------------------------------------- 박쥐 군주
@@ -131,12 +131,15 @@ BAT_LORD = boss_rig(MA.BAT_RIG, bat_lord_details, after={
               deco("eye_f_hi", [("ell", 51.0, CY - 2.8, 0.5, 0.55)], (255, 96, 116), "body"),
               deco("mouth", [("poly", [(44.7, CY + 2.6), (48.8, CY + 2.6), (48.2, CY + 3.6), (45.3, CY + 3.6)])],
                    EYE_DARK, "body"),
+              dict(deco("mouth_open", [("poly", [(44.6, CY + 2.4), (48.9, CY + 2.4), (48.1, CY + 5.4), (45.4, CY + 5.4)])],
+                        EYE_DARK, "body"), hidden=True),
               deco("fangs", [("poly", [(45.1, CY + 3.3), (46.1, CY + 3.3), (45.6, CY + 5.4)]),
                              ("poly", [(47.4, CY + 3.3), (48.4, CY + 3.3), (47.9, CY + 5.4)])], WHITE, "body"),
               deco("blush", [("ell", 41.6, CY + 1.4, 1.1, 0.65), ("ell", 52.4, CY + 1.4, 1.0, 0.6)], BLUSH, "body"),
               part("crown", [("poly", [(44.2, CY - 7), (44.5, CY - 11.2), (46.1, CY - 9.4), (48, CY - 12.8),
-                                       (49.9, CY - 9.4), (51.5, CY - 11.2), (51.8, CY - 7)])], GOLD, "body"),
-              deco("crown_gem", [("ell", 48, CY - 8.4, 0.8, 0.8)], GEM_RED, "body")]})
+                                       (49.9, CY - 9.4), (51.5, CY - 11.2), (51.8, CY - 7)])], GOLD, "body",
+                   pivot=(48, CY - 9.5)),
+              deco("crown_gem", [("ell", 48, CY - 8.4, 0.8, 0.8)], GEM_RED, "crown")]})
 
 
 # ---------------------------------------------------------------- 고블린 족장
@@ -224,7 +227,7 @@ def skeleton_king_details(pose, pal):
 SKELETON_KING = boss_rig(
     MA.SKEL_RIG, skeleton_king_details, noground=("grip", "blade", "guard"),
     first=[part("cape", [("poly", [(41.5, 72.5), (56.5, 72.5), (61.5, 93), (55, 90.5), (49, 94), (43, 90.5),
-                                   (36.5, 93)])], PURPLE, "body")],
+                                   (36.5, 93)])], PURPLE, "body", pivot=(49, 93))],
     replace={"grip": GS["grip"], "blade": GS["blade"], "guard": GS["guard"]}, ramps={"guard": GOLD},
     after={"ribs": [part("collar", [("poly", [(39.5, 70.2), (58.5, 70.2), (59.5, 74.8), (49, 76.2), (38.5, 74.8)])],
                          ERMINE, "ribs", base=3)],
@@ -235,10 +238,11 @@ SKELETON_KING = boss_rig(
                           "skull"),
                      deco("nose", [("poly", [(46.2, 60.9), (47.8, 60.9), (47, 62.6)])], EYE_DARK, "skull"),
                      part("crown", [("poly", [(41, 50.4), (41.4, 44.4), (44, 47.4), (46.6, 41.8), (49.2, 47),
-                                              (51.8, 41.8), (54.4, 47.4), (57, 44.4), (57.4, 50.4)])], GOLD, "skull"),
-                     deco("crown_gems", [("ell", 49.2, 48.6, 1.0, 1.1)], GEM_RED, "skull"),
+                                              (51.8, 41.8), (54.4, 47.4), (57, 44.4), (57.4, 50.4)])], GOLD, "skull",
+                          pivot=(49.2, 46.5)),
+                     deco("crown_gems", [("ell", 49.2, 48.6, 1.0, 1.1)], GEM_RED, "crown"),
                      deco("crown_gems2", [("ell", 44.6, 48.9, 0.7, 0.7), ("ell", 53.8, 48.9, 0.7, 0.7)], GEM_BLUE,
-                          "skull")],
+                          "crown")],
            "guard": [deco("sword_gem", [("ell", GS["gem"][0], GS["gem"][1], 0.8, 0.8)], GEM_RED, "sword")]})
 
 

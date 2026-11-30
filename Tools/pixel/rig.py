@@ -81,16 +81,19 @@ def shape_mask(st, xf, s):
 
 
 def evaluate(rig, pose, shift=0.0, base=None):
-    """부위마다 변환을 만든다. base: 리그 전체를 옮기고 키우는 변환 (보스처럼 큰 칸에 다시 그릴 때)."""
+    """부위마다 변환을 만든다. base: 리그 전체를 옮기고 키우는 변환 (보스처럼 큰 칸에 다시 그릴 때).
+    shift: 쓰러진 자세를 땅에 맞추는 세로 이동. 리그에 ground_world=False면 떨어져 나간 부위(detach)·world 부위는
+    이 이동을 받지 않는다 (떨어진 왕관처럼 정해 둔 자리에 그대로 두기 위해)."""
     ro = pose.get("root", {})
+    wshift = shift if rig.get("ground_world", True) else 0.0
     if base is None:
         root = Xf(ro.get("dx", 0), ro.get("dy", 0) + shift, ro.get("rot", 0), rig["root_pv"], ro.get("sx", 1),
                   ro.get("sy", 1))
-        world = Xf(0, shift)
+        world = Xf(0, wshift)
     else:
-        world = base.with_parent(Xf(0, shift))
+        world = base.with_parent(Xf(0, wshift))
         root = Xf(ro.get("dx", 0), ro.get("dy", 0), ro.get("rot", 0), rig["root_pv"], ro.get("sx", 1),
-                  ro.get("sy", 1), world)
+                  ro.get("sy", 1), base.with_parent(Xf(0, shift)))
     defs = {d["name"]: d for d in rig["parts"]}
     over, detach = pose.get("parts", {}), pose.get("detach", {})
     xfs = {}
