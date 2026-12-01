@@ -1,0 +1,86 @@
+{
+ "cell": [
+  128,
+  128
+ ],
+ "pivot_px": [
+  64,
+  127
+ ],
+ "pivot_unity": [
+  0.5,
+  0.0
+ ],
+ "ppu": 32,
+ "note": "줄마다 동작 하나, 왼쪽부터 프레임. 피벗은 발밑 중앙. 공격 판정은 hit_frame(0부터)",
+ "animations": [
+  {
+   "name": "idle",
+   "label": "대기",
+   "row": 0,
+   "frames": 4,
+   "durations_ms": [
+    220,
+    220,
+    220,
+    220
+   ],
+   "loop": true
+  },
+  {
+   "name": "run",
+   "label": "달리기",
+   "row": 1,
+   "frames": 6,
+   "durations_ms": [
+    90,
+    90,
+    90,
+    90,
+    90,
+    90
+   ],
+   "loop": true
+  },
+  {
+   "name": "attack",
+   "label": "공격",
+   "row": 2,
+   "frames": 5,
+   "durations_ms": [
+    90,
+    70,
+    60,
+    100,
+    120
+   ],
+   "loop": false,
+   "hit_frame": 2
+  },
+  {
+   "name": "hit",
+   "label": "피격",
+   "row": 3,
+   "frames": 2,
+   "durations_ms": [
+    90,
+    150
+   ],
+   "loop": false
+  },
+  {
+   "name": "death",
+   "label": "사망",
+   "row": 4,
+   "frames": 5,
+   "durations_ms": [
+    100,
+    110,
+    110,
+    110,
+    900
+   ],
+   "loop": false
+  }
+ ]
+}

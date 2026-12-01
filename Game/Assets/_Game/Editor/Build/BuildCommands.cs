@@ -28,6 +28,8 @@ namespace IdleGame.EditorTools
             string output = GetArg("-buildOutput") ?? defaultOutput;
 
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, TemporaryBundleId);
+            // 시뮬레이터·기기 설정은 빌드할 때만 바꾸고 끝나면 되돌린다 (ProjectSettings.asset이 빌드마다 바뀌지 않게)
+            var previousSdk = PlayerSettings.iOS.sdkVersion;
             PlayerSettings.iOS.sdkVersion = sdk;
             if (sdk == iOSSdkVersion.SimulatorSDK)
                 PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
@@ -42,6 +44,9 @@ namespace IdleGame.EditorTools
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
             Debug.Log($"[BuildCommands] iOS {sdk} 빌드 결과: {report.summary.result}, 출력: {output}");
+
+            PlayerSettings.iOS.sdkVersion = previousSdk;
+            AssetDatabase.SaveAssets();
 
             // 실패하면 0이 아닌 종료 코드로 끝내서 명령줄에서 실패를 알 수 있게 한다.
             if (report.summary.result != BuildResult.Succeeded)

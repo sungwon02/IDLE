@@ -17,7 +17,7 @@
 | 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
 | 저장 위치 | `/Users/luca/Projects/IDLE` — iCloud 동기화 밖. 바탕화면(iCloud)에 두었을 때 iCloud가 Unity 캐시를 망가뜨려 빌드가 멈췄음 (R18). 동기화 제외 설정(`com.apple.fileprovider.ignore#P`)은 쓰지 않는다 | ✅ D53 |
 
-## 2. 폴더 구조 (루트 ✅ D15 · 내부 구조 📝)
+## 2. 폴더 구조 (루트 ✅ D15 · 내부 구조 ✅ 2026-12-01 MVP 1단계 구현)
 
 ⚠️ Unity는 한글이 들어간 경로에서 Android 빌드를 거부한다 (R1). 그래서 루트는 영문 `IDLE`이고, 하위 폴더·파일 이름도 영문으로 짓는다.
 
@@ -35,23 +35,30 @@ Unity 프로젝트 안:
 ```
 Game/Assets/_Game/
 ├─ Scripts/
-│  ├─ Core/            큰 수(BigNum), 시간, 랜덤, 저장 인터페이스        ← Unity 비의존
-│  ├─ Domain/          재화·스탯·장비·뽑기·스테이지·전투·오프라인 계산  ← Unity 비의존
-│  ├─ Data/            ScriptableObject 정의 (스탯표·장비표·스테이지표·뽑기표)
-│  ├─ Infrastructure/  로컬 저장 구현 / (이후) 서버 저장, AdMob, 결제
-│  └─ Presentation/    전투 연출, UI 화면, 이펙트
+│  ├─ Core/            원(Won)·짧은 표기, 시간(ITimeProvider), 랜덤(IRandom)                    ← Unity 비의존
+│  ├─ Domain/          밸런스 데이터 정의, 스탯 공식(StatCalculator), 플레이어·지갑, 레벨,
+│  │                   전투·스테이지(Battle), 저장 데이터·저장 인터페이스, GameSession(입구)   ← Unity 비의존
+│  ├─ Infrastructure/  JSON 읽기(밸런스), 기기 안 저장(LocalJsonSaveRepository)
+│  │                   / (이후) 서버 저장, AdMob, 결제                                       ← Unity 비의존
+│  └─ Presentation/    GameRoot(시작점), 화면 배율(ScreenLayout), 그림 시트·애니메이션, 전투 연출, UI
+├─ Resources/
+│  ├─ Balance/balance.json   밸런스 수치 (📝 바꿀 수 있는 기본값, D73)
+│  ├─ Data/chapters.json     챕터별 배경 색(임시)·몬스터·보스 (D71)
+│  └─ Art/                   `IDLE/Art/`의 시트·메타데이터 복사본 (ProjectSetup이 복사)
 ├─ Tests/
-│  ├─ EditMode/        Core·Domain 단위 테스트
-│  └─ PlayMode/        전투 루프 확인
-├─ Data/               표 데이터 에셋
-├─ Art/                스프라이트·UI·FX·배경 (임포트된 결과물)
-├─ Audio/
-├─ Prefabs/
-└─ Scenes/             Boot, Main
+│  ├─ EditMode/        Core·Domain·저장 단위 테스트
+│  └─ PlayMode/        Main 씬을 띄워 전투 루프 확인
+├─ Editor/
+│  ├─ Setup/           그림 복사·가져오기 설정, Main 씬 생성, 세로 고정 (ProjectSetup)
+│  └─ Build/           iOS 빌드 (BuildCommands)
+├─ Scenes/Main.unity   카메라 + GameRoot만 있음. 화면(전투·UI)은 GameRoot가 코드로 만든다
+└─ link.xml            IL2CPP(iOS)에서 JSON이 리플렉션으로 쓰는 타입 보존
 ```
 
-- 계층마다 Assembly Definition을 둔다. Core·Domain은 "No Engine References"로 설정해 Unity 없이 테스트할 수 있게 하고, 나중에 서버 검증 로직으로 재사용할 여지를 남긴다.
-- 의존 방향: Presentation → Domain → Core. Infrastructure → Core. Domain은 Infrastructure를 모르고 인터페이스로만 사용한다.
+- 계층마다 Assembly Definition을 둔다. Core·Domain·Infrastructure는 "No Engine References"로 설정해 Unity 없이 테스트할 수 있게 하고, 나중에 서버 검증 로직으로 재사용할 여지를 남긴다.
+- 의존 방향: Presentation → Infrastructure·Domain → Core. Infrastructure는 Domain의 인터페이스(`ISaveRepository`)를 구현하므로 Domain을 참조한다. Domain은 Infrastructure를 모르고 인터페이스로만 사용한다.
+- 화면은 Domain을 직접 바꾸지 않는다. `GameSession`(Tick·강화·SP·보스 도전)을 부르고, 일어난 일은 이벤트(`GameEvent`)로 받아 연출만 한다.
+- 씬·프리팹을 손으로 만들지 않는다 (D36). 그림·씬 설정은 `ProjectSetup`, 화면 구성은 `GameRoot`가 코드로 만든다.
 
 ## 3. 핵심 설계 결정
 
@@ -71,8 +78,9 @@ Game/Assets/_Game/
 
 ### 3.2 데이터 표
 
-- MVP: 스탯·장비·스테이지·뽑기 표를 ScriptableObject로 관리한다.
-- 이후: 밸런스 수정이 잦아지면 CSV(또는 구글 시트 내보내기) → ScriptableObject 자동 변환 에디터 스크립트를 만든다.
+- MVP 1단계 (2026-12-01): 밸런스 수치는 **JSON 파일** `Resources/Balance/balance.json`에 둔다 (📝 바꿀 수 있는 기본값, D73). 처음 계획한 ScriptableObject 대신 JSON을 쓴 이유: Unity 에디터 없이 글로 고칠 수 있고, 단위 테스트가 같은 파일을 읽어 문서 수치와 맞는지 확인한다. 값이 잘못되면(빠진 스탯, 0 이하 비용 등) 시작할 때 어디가 틀렸는지 화면에 알린다.
+- 장비·뽑기 표는 2단계에서 같은 방식으로 추가한다.
+- 이후: 밸런스 수정이 잦아지면 구글 시트 내보내기 → JSON 변환 스크립트를 만들거나, 시뮬레이터(`Tools/balance`)가 같은 파일을 읽게 한다.
 
 ### 3.3 저장 (D11: 로컬 먼저)
 
@@ -80,13 +88,31 @@ Game/Assets/_Game/
 |---|---|
 | 인터페이스 | `ISaveRepository { Load(); Save(data); }` → 지금은 `LocalJsonSaveRepository`, 이후 `ServerSaveRepository` |
 | 형식 | JSON (Unity 공식 패키지 `com.unity.nuget.newtonsoft-json`) |
-| 위치 | `Application.persistentDataPath/save.json` + 백업 `save.bak` |
-| 안전한 쓰기 | `save.tmp`에 쓰기 → 다시 읽어 검증 → 기존 파일을 `.bak`으로 → 교체. 도중에 꺼져도 둘 중 하나는 남음 |
-| 저장 시점 | 강화·뽑기·합성·스테이지 클리어 직후, 30초마다, 앱이 백그라운드로 갈 때 (`OnApplicationPause(true)`). Android는 종료 시점(`OnApplicationQuit`)이 보장되지 않으므로 Pause가 핵심 |
-| 버전 관리 | `saveVersion` 필드 + 버전별 변환 함수 (마이그레이션) |
-| 손상 감지 | 체크섬 저장, 불일치하면 `.bak`에서 복구. 조작 방지 목적이 아님 (조작 방지는 서버 이후) |
+| 위치 | `Application.persistentDataPath/save.json` + 백업 `save.bak` (+ 쓰는 중 `save.tmp`, 손상돼 밀려난 `save.corrupt`) |
+| 안전한 쓰기 | `save.tmp`에 쓰기 → 다시 읽어 검증 → 기존 파일을 `.bak`으로 → 교체. 도중에 꺼져도 둘 중 하나는 남음. 읽을 때는 `save.json` → `save.tmp` → `save.bak` 순서로 검증을 통과하는 것을 쓴다. 현재 파일이 손상돼 있으면 `.bak`을 덮지 않고 `save.corrupt`로 밀어 둔다 ✅ 1단계 |
+| 저장 시점 | 강화·뽑기·합성·스테이지 클리어·레벨업 직후 (1초에 한 번까지), 30초마다, 앱이 백그라운드로 갈 때 (`OnApplicationPause(true)`). Android는 종료 시점(`OnApplicationQuit`)이 보장되지 않으므로 Pause가 핵심 |
+| 버전 관리 | `saveVersion` 필드 + 버전별 변환 함수 (마이그레이션). 지금 버전 1. 더 새 버전 파일은 읽지 않는다 |
+| 손상 감지 | 파일 = `{ format, checksum, payload }`. `payload`의 SHA-256을 `checksum`에 저장하고, 불일치하면 다음 후보(`.tmp`·`.bak`)에서 복구. 조작 방지 목적이 아님 (조작 방지는 서버 이후) ✅ 1단계 |
 
-저장 데이터 초안:
+저장 데이터 (1단계 구현, `payload` 부분. 장비·도감·퀘스트·오프라인 시각은 2·3단계에서 `saveVersion`을 올리며 추가):
+
+```json
+{
+  "saveVersion": 1,
+  "lastSavedUtc": "2026-12-01T09:30:00.000Z",
+  "wallet": { "won": "1.2345678901234567E+40", "rubyFree": 320, "rubyPaid": 0 },
+  "character": { "level": 12, "exp": 340.5, "spUnspent": 2 },
+  "wonStats": { "atk": 52, "hp": 40, "critRate": 30, "critDmg": 20, "atkSpeed": 0, "moveSpeed": 0, "wonGain": 0, "expGain": 0 },
+  "spStats": { "atk": 5, "hp": 3, "critDmg": 1 },
+  "stage": { "highestCleared": 26, "current": 27, "farming": false, "autoBoss": true },
+  "walletLog": [ { "utc": "…", "currency": "rubyFree", "delta": 20.0, "reason": "StageFirstClear:26" } ]
+}
+```
+
+- 지갑 기록은 루비 증감과 원 사용만 남긴다 (최근 100건). 몬스터 처치로 얻는 원은 너무 잦아서 남기지 않는다.
+- 저장하지 않는 것: 스테이지 안 처치 수·전투 중 체력. 다시 실행하면 그 스테이지를 처음부터(체력 가득) 시작한다.
+
+처음 설계한 전체 저장 데이터 초안 (2단계 이후 참고. `spStats`는 D55로 공격력·체력·치명타 피해 3종으로 바뀜):
 
 ```json
 {
@@ -138,9 +164,10 @@ Game/Assets/_Game/
   - 픽셀 크기는 고르게 유지된다. 대신 전투 영역과 UI가 가로 폭에 맞춰 늘어나도록 만든다. 아트는 가로 360 기준으로 그리고, 넓은 기기에서는 배경이 더 보인다.
   - 나누어떨어지지 않는 기기(일부 Android)는 남는 1~2픽셀을 좌우 여백으로 둔다.
 - 세로 길이는 기기 비율에 따라 약 640~960 사이에서 달라진다. 전투 영역은 고정하고, 남는 세로 공간은 아래 UI 패널이 흡수한다.
-- URP의 Pixel Perfect Camera를 쓰고, 모든 스프라이트의 PPU(Pixels Per Unit)를 같게 맞춘다 (32 제안).
-- 노치·펀치홀: UI 최상위에 Safe Area를 적용한다.
-- UI: uGUI(Canvas) + TextMeshPro. UI도 정수배로 키운다.
+- 모든 스프라이트의 PPU(Pixels Per Unit)는 32로 맞춘다 ✅. URP의 Pixel Perfect Camera는 쓰지 않고 카메라를 직접 맞춘다 (2026-12-01 1단계 구현): 직교 카메라 크기 = 화면 높이 ÷ (2 × 배율 × 32), 화면 왼쪽 아래를 원점으로 두고 스프라이트 위치를 정수 픽셀로 맞춘다. 이유: 아이폰은 논리 가로가 홀수(393·375)인 기기가 많은데, URP Pixel Perfect Camera는 홀수 해상도에서 맞지 않을 수 있다고 경고한다 (`Rendering at an odd-numbered resolution`). 월드와 UI가 같은 논리 픽셀 좌표를 쓴다 (`ScreenLayout`).
+- 1단계 화면 배치 (위에서부터, 논리 픽셀): 안전 영역 위 여백 → 맨 위 정보 52 → 전투 영역 288 (아래 64는 땅) → 아래 패널 (남는 세로 공간 전부, 넘치면 스크롤) → 안전 영역 아래 여백.
+- 노치·펀치홀: UI 최상위에 Safe Area를 적용한다 ✅.
+- UI: uGUI(Canvas), 배율과 같은 정수배(CanvasScaler 고정 배율)로 키운다 ✅. 글꼴은 1단계에서 uGUI 기본 Text + **아이폰 기본 글꼴**(Apple SD Gothic Neo, D73). 픽셀 폰트를 넣을 때 TextMeshPro로 바꾼다.
 - 한글 픽셀 폰트 후보: 갈무리(Galmuri), 둥근모꼴 — 둘 다 오픈 폰트 라이선스로 알려져 있으나 **사용 전에 라이선스 원문을 확인**하고 `asset_licenses.md`에 기록한다.
 
 ### 3.7 검증 방법
@@ -162,9 +189,11 @@ Game/Assets/_Game/
     3. `xcrun devicectl device install app --device <UDID> <…/Debug-iphoneos/Game.app>` → `xcrun devicectl device process launch --device <UDID> com.sungwon02.idle`
     4. 처음 한 번은 iOS가 실행을 막는다 ("profile has not been explicitly trusted"). 아이폰 설정 → 일반 → VPN 및 기기 관리 → 개발자 앱 → 신뢰. 이 메뉴는 앱 아이콘을 한 번 눌러 본 뒤에 나타날 수 있다.
     - 첫 빌드 시간: Unity 약 12분, Xcode 약 4분. 무료 서명은 7일마다 다시 설치해야 한다.
-  - 📝 빌드 스크립트가 빌드할 때마다 시뮬레이터·기기 SDK 설정(`iPhoneSdkVersion`)을 바꿔서 `ProjectSettings.asset`이 바뀐다. 이 변경은 커밋하지 않고 되돌린다. 나중에 스크립트가 빌드 후 원래 값으로 되돌리게 고친다.
+  - 빌드 스크립트가 시뮬레이터·기기 SDK 설정(`iPhoneSdkVersion`)을 빌드할 때만 바꾸고 끝나면 원래 값으로 되돌린다 (2026-12-01 수정).
   - 빌드 스크립트: `Game/Assets/_Game/Editor/Build/BuildCommands.cs`. 번들 ID는 테스트용 임시값 `com.sungwon02.idle` (정식 값은 Q25)
-  - 테스트: `unity test Game`
+  - 프로젝트 설정 (그림 복사·가져오기 설정, Main 씬, 세로 고정): `unity run <절대 경로>/Game -- -executeMethod IdleGame.EditorTools.ProjectSetup.Run` (`-quit`는 CLI가 붙이므로 넘기지 않는다). `IDLE/Art/`의 그림을 바꾼 뒤에도 이것을 다시 돌린다
+  - 테스트: `unity test <절대 경로>/Game --mode EditMode -o <결과 xml 절대 경로>` (Core·Domain·저장), `--mode PlayMode` (Main 씬을 띄워 몇 초 전투 → 원 획득·강화·저장 확인, 오류 로그가 나오면 실패)
+- MVP 1단계 확인 기록 (2026-12-01, iPhone 17 시뮬레이터 iOS 27.2, 논리 402×874·배율 3·안전 영역 위 62·아래 34): 실행 → 자동 전투(이동·공격·피해 숫자·처치 보상) → 원 강화·SP 사용이 피해량에 바로 반영 → 보스 실패 시 자동 사냥·"보스 도전" 버튼 → 보스 처치 시 "클리어! 루비 +20"·다음 스테이지 → 테스트 메뉴로 원 상한 "9,999극 원 (최대)" 표시 → 강제 종료 뒤 다시 실행해도 진행 유지 → 홈 버튼(백그라운드)으로 저장. 실제 아이폰 확인은 따로 (원칙 3).
 - 밸런스: `Tools/`에 밸런스 시뮬레이터를 두고, Domain과 같은 공식으로 "스테이지별 도달 시간"을 계산한다.
 
 ### 3.8 게임 이벤트 (퀘스트·도감·업적용) 📝

@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using IdleGame.Core;
+using IdleGame.Domain;
+using IdleGame.Infrastructure;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace IdleGame.Presentation
+{
+    /// <summary>
+    /// 게임 시작점 (Main 씬의 GameRoot 오브젝트). 데이터·저장을 읽고, 화면을 코드로 만들고, 매 프레임 규칙을 진행한다.
+    /// 저장 시점 (02_tech_design §3.3): 강화·스테이지 클리어·레벨업 직후(1초에 한 번까지), 30초마다, 앱이 백그라운드로 갈 때.
+    /// </summary>
+    public sealed class GameRoot : MonoBehaviour
+    {
+        const float AutosaveSeconds = 30f;
+        const float MinSaveGap = 1f;
+        const float UiRefreshSeconds = 0.1f;
+
+        /// <summary>테스트에서 저장 위치를 바꿀 때만 쓴다 (null이면 Application.persistentDataPath).</summary>
+        public static string SaveDirectoryOverride;
+
+        readonly List<GameEvent> events = new List<GameEvent>();
+        readonly ITimeProvider time = new SystemTimeProvider();
+
+        GameSession session;
+        LocalJsonSaveRepository repo;
+        ChapterArt chapters;
+        ScreenLayout layout;
+        Camera cam;
+
+        GameObject world;
+        GameObject uiRoot;
+        BattleView battle;
+        HudView hud;
+        BattleOverlay overlay;
+        UpgradePanel panel;
+        DevPanel dev;
+        FloatingTexts floats;
+        Banner banner;
+
+        public GameSession Session => session;
+
+        int screenWidth;
+        int screenHeight;
+        Rect safeArea;
+        float lastSave;
+        float uiTimer;
+        bool resetting;
+
+        void Awake()
+        {
+            Application.targetFrameRate = 60;
+            Screen.orientation = ScreenOrientation.Portrait;
+
+            try
+            {
+                var balanceText = Resources.Load<TextAsset>("Balance/balance");
+                if (balanceText == null) throw new InvalidOperationException("Resources/Balance/balance.json 없음");
+                var cfg = BalanceLoader.Parse(balanceText.text);
+                chapters = new ChapterArt();
+
+                repo = new LocalJsonSaveRepository(SaveDirectoryOverride ?? Application.persistentDataPath);
+                var loaded = repo.Load();
+                foreach (var problem in loaded.Problems) Debug.LogWarning("[Save] 읽지 못함: " + problem);
+                PlayerState player;
+                if (loaded.Data != null)
+                {
+                    player = SaveMapper.FromSave(loaded.Data, cfg);
+                    Debug.Log($"[Save] 불러옴 ({loaded.Source}): 스테이지 {player.CurrentStage}, Lv.{player.Level}, 원 {player.Wallet.Won.ToShort()}");
+                }
+                else
+                {
+                    player = PlayerState.NewGame(cfg, time.UtcNow);
+                    Debug.Log("[Save] 새 게임");
+                }
+                session = new GameSession(cfg, player, new SystemRandom(), time);
+
+                cam = Camera.main;
+                if (cam == null) cam = new GameObject("Main Camera", typeof(Camera)).GetComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Ui.PanelColor;
+                EnsureEventSystem();
+                BuildViews();
+
+                if (loaded.Data == null) SaveNow();
+                lastSave = Time.unscaledTime;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                ShowFatal(e.Message);
+            }
+        }
+
+        void Update()
+        {
+            if (session == null) return;
+            float dt = Time.deltaTime;
+
+            if (Screen.width != screenWidth || Screen.height != screenHeight || Screen.safeArea != safeArea) BuildViews();
+
+            session.Tick(dt);
+            events.Clear();
+            session.DrainEvents(events);
+            foreach (var e in events) battle.Handle(e);
+
+            battle.Tick(dt);
+            floats.Tick(dt);
+            banner.Tick(dt);
+
+            // 막대·위치는 매 프레임, 글씨는 0.1초마다 (매 프레임 문자열을 만들지 않게)
+            uiTimer -= Time.unscaledDeltaTime;
+            bool texts = uiTimer <= 0 || events.Count > 0;
+            overlay.Refresh(texts);
+            if (texts)
+            {
+                uiTimer = UiRefreshSeconds;
+                hud.Refresh();
+                panel.Refresh();
+                dev?.Refresh();
+            }
+
+            float now = Time.unscaledTime;
+            if ((session.SaveRequested && now - lastSave >= MinSaveGap) || now - lastSave >= AutosaveSeconds) SaveNow();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveNow();
+        }
+
+        void OnApplicationQuit() => SaveNow();
+
+        public void SaveNow()
+        {
+            if (session == null || resetting) return;
+            try
+            {
+                repo.Save(SaveMapper.ToSave(session.Player, time.UtcNow));
+                session.SaveRequested = false;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[Save] 저장 실패: " + e.Message);
+            }
+            lastSave = Time.unscaledTime;
+        }
+
+        /// <summary>테스트 메뉴: 저장을 지우고 새 게임으로 다시 시작.</summary>
+        void ResetProgress()
+        {
+            resetting = true;
+            foreach (var path in new[] { repo.MainPath, repo.TempPath, repo.BackupPath, repo.CorruptPath })
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        // ------------------------------------------------------------ 화면 만들기
+
+        void BuildViews()
+        {
+            battle?.Destroy();
+            if (world != null) Destroy(world);
+            if (uiRoot != null) Destroy(uiRoot);
+
+            screenWidth = Screen.width;
+            screenHeight = Screen.height;
+            safeArea = Screen.safeArea;
+            layout = ScreenLayout.Current();
+            layout.ApplyTo(cam);
+            float w = layout.Width;
+
+            world = new GameObject("World");
+
+            uiRoot = new GameObject("UI", typeof(RectTransform));
+            uiRoot.layer = 5;
+            var canvas = uiRoot.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.pixelPerfect = true;
+            var scaler = uiRoot.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            scaler.scaleFactor = layout.Scale;
+            scaler.referencePixelsPerUnit = ScreenLayout.Ppu;
+            uiRoot.AddComponent<GraphicRaycaster>();
+            var rootRt = (RectTransform)uiRoot.transform;
+
+            // 배경 판: 위(노치까지)·아래(홈 표시줄까지)
+            var topBg = Ui.Box(rootRt, "TopBg", new Color32(10, 12, 18, 170));
+            Ui.BottomLeft(topBg.rectTransform, 0, layout.BattleTop, w + 2, layout.Height - layout.BattleTop + 2);
+            var bottomBg = Ui.Box(rootRt, "BottomBg", Ui.PanelColor);
+            Ui.BottomLeft(bottomBg.rectTransform, 0, 0, w + 2, layout.BattleBottom);
+
+            // 월드와 같은 좌표를 쓰는 층 (체력 막대·떠오르는 글씨)
+            var worldLayer = Ui.BottomLeft(Ui.Rect(rootRt, "WorldLayer"), 0, 0, w, layout.Height);
+
+            // 안전 영역 안쪽
+            float safeW = w - layout.SafeLeft - layout.SafeRight;
+            var hudArea = Ui.BottomLeft(Ui.Rect(rootRt, "HudArea"), layout.SafeLeft, layout.BattleTop, safeW, ScreenLayout.HudHeight);
+            var battleArea = Ui.BottomLeft(Ui.Rect(rootRt, "BattleArea"), layout.SafeLeft, layout.BattleBottom, safeW, ScreenLayout.BattleHeight);
+            float panelHeight = layout.BattleBottom - layout.SafeBottom;
+            var panelArea = Ui.BottomLeft(Ui.Rect(rootRt, "PanelArea"), layout.SafeLeft, layout.SafeBottom, safeW, panelHeight);
+
+            floats = new FloatingTexts(worldLayer);
+            banner = new Banner(battleArea, 120);
+            battle = new BattleView(session, layout, chapters, world.transform, floats, banner);
+            hud = new HudView(session, hudArea, safeW);
+            overlay = new BattleOverlay(session, battle, chapters, battleArea, worldLayer, safeW);
+            panel = new UpgradePanel(session, panelArea, safeW, panelHeight);
+            dev = DevPanel.Enabled ? new DevPanel(session, battleArea, safeW, ResetProgress) : null;
+            worldLayer.SetAsLastSibling();
+
+            hud.Refresh();
+            panel.Refresh();
+            overlay.Refresh(true);
+            Debug.Log($"[Screen] {layout.PixelWidth}x{layout.PixelHeight} → 배율 {layout.Scale}, 논리 {layout.Width}x{layout.Height}, " +
+                      $"안전 영역 위 {layout.SafeTop} 아래 {layout.SafeBottom}");
+        }
+
+        static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            var go = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            DontDestroyOnLoad(go);
+        }
+
+        void ShowFatal(string message)
+        {
+            var go = new GameObject("FatalError", typeof(RectTransform));
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var t = Ui.Label(go.transform, "Message", 28, Color.white, TextAnchor.MiddleCenter);
+            Ui.Stretch(t.rectTransform, 20, 20, 20, 20);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.text = "시작 오류\n" + message;
+        }
+    }
+}

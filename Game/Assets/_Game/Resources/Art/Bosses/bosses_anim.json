@@ -1,0 +1,121 @@
+{
+ "cell": [
+  160,
+  160
+ ],
+ "pivot_px": [
+  80,
+  159
+ ],
+ "pivot_unity": [
+  0.5,
+  0.0
+ ],
+ "ppu": 32,
+ "note": "보스마다 시트 하나. 줄 = 동작(대기·이동, 공격, 피격, 사망), 왼쪽부터 프레임. 왼쪽을 봄. 공격 판정은 hit_frame(0부터). 시간은 일반 몬스터와 같음 (📝)",
+ "animations": [
+  {
+   "name": "idle",
+   "label": "대기·이동",
+   "row": 0,
+   "frames": 4,
+   "durations_ms": [
+    150,
+    150,
+    150,
+    150
+   ],
+   "loop": true
+  },
+  {
+   "name": "attack",
+   "label": "공격",
+   "row": 1,
+   "frames": 4,
+   "durations_ms": [
+    110,
+    80,
+    120,
+    150
+   ],
+   "loop": false,
+   "hit_frame": 2
+  },
+  {
+   "name": "hit",
+   "label": "피격",
+   "row": 2,
+   "frames": 2,
+   "durations_ms": [
+    100,
+    150
+   ],
+   "loop": false
+  },
+  {
+   "name": "death",
+   "label": "사망",
+   "row": 3,
+   "frames": 4,
+   "durations_ms": [
+    110,
+    110,
+    130,
+    600
+   ],
+   "loop": false
+  }
+ ],
+ "bosses": [
+  {
+   "name": "king_slime",
+   "label": "슬라임 왕",
+   "sheet": "king_slime_anim_sheet.png",
+   "sheet_alt": "king_slime_alt_anim_sheet.png",
+   "chapters": [
+    1,
+    2
+   ]
+  },
+  {
+   "name": "bat_lord",
+   "label": "박쥐 군주",
+   "sheet": "bat_lord_anim_sheet.png",
+   "sheet_alt": "bat_lord_alt_anim_sheet.png",
+   "chapters": [
+    3,
+    4
+   ]
+  },
+  {
+   "name": "goblin_chief",
+   "label": "고블린 족장",
+   "sheet": "goblin_chief_anim_sheet.png",
+   "sheet_alt": "goblin_chief_alt_anim_sheet.png",
+   "chapters": [
+    5,
+    6
+   ]
+  },
+  {
+   "name": "skeleton_king",
+   "label": "해골 왕",
+   "sheet": "skeleton_king_anim_sheet.png",
+   "sheet_alt": "skeleton_king_alt_anim_sheet.png",
+   "chapters": [
+    7,
+    8
+   ]
+  },
+  {
+   "name": "golem_titan",
+   "label": "고대 골렘",
+   "sheet": "golem_titan_anim_sheet.png",
+   "sheet_alt": "golem_titan_alt_anim_sheet.png",
+   "chapters": [
+    9,
+    10
+   ]
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+    "name": "IdleGame.Infrastructure",
+    "rootNamespace": "IdleGame.Infrastructure",
+    "references": ["IdleGame.Core", "IdleGame.Domain"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["Newtonsoft.Json.dll"],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

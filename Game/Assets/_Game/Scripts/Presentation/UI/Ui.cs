@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace IdleGame.Presentation
+{
+    /// <summary>
+    /// uGUI 요소를 코드로 만든다 (사용자가 에디터에서 손으로 연결할 일이 없게, D36).
+    /// 좌표는 논리 픽셀. 1단계 글꼴은 아이폰 기본 글꼴 (D73).
+    /// </summary>
+    public static class Ui
+    {
+        public static readonly Color Text = new Color32(240, 240, 245, 255);
+        public static readonly Color SubText = new Color32(160, 168, 186, 255);
+        public static readonly Color WonColor = new Color32(255, 209, 72, 255);
+        public static readonly Color RubyColor = new Color32(255, 92, 120, 255);
+        public static readonly Color PanelColor = new Color32(24, 27, 38, 255);
+        public static readonly Color RowColor = new Color32(37, 42, 58, 255);
+        public static readonly Color ButtonColor = new Color32(58, 120, 216, 255);
+        public static readonly Color ButtonOff = new Color32(70, 76, 92, 255);
+        public static readonly Color TabOn = new Color32(70, 82, 112, 255);
+        public static readonly Color TabOff = new Color32(40, 45, 62, 255);
+
+        static Font font;
+
+        public static Font Font
+        {
+            get
+            {
+                if (font != null) return font;
+                string[] names = { "Apple SD Gothic Neo", "AppleSDGothicNeo-Regular", "Helvetica Neue", "Arial Unicode MS", "Arial" };
+                try
+                {
+                    font = Font.CreateDynamicFontFromOSFont(names, 16);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("[Ui] 기기 글꼴을 못 불러옴: " + e.Message);
+                }
+                if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                return font;
+            }
+        }
+
+        public static RectTransform Rect(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = 5; // UI
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            return rt;
+        }
+
+        /// <summary>부모의 위쪽 왼쪽을 기준으로 놓는다 (x 오른쪽, y 아래로).</summary>
+        public static RectTransform TopLeft(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
+            rt.pivot = new Vector2(0, 1);
+            rt.anchoredPosition = new Vector2(Mathf.Round(x), -Mathf.Round(y));
+            rt.sizeDelta = new Vector2(Mathf.Round(w), Mathf.Round(h));
+            return rt;
+        }
+
+        /// <summary>부모의 위쪽 오른쪽 기준 (x는 오른쪽 끝에서 왼쪽으로).</summary>
+        public static RectTransform TopRight(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
+            rt.pivot = new Vector2(1, 1);
+            rt.anchoredPosition = new Vector2(-Mathf.Round(x), -Mathf.Round(y));
+            rt.sizeDelta = new Vector2(Mathf.Round(w), Mathf.Round(h));
+            return rt;
+        }
+
+        /// <summary>부모의 왼쪽 아래 기준 (월드와 같은 좌표).</summary>
+        public static RectTransform BottomLeft(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = Vector2.zero;
+            rt.anchoredPosition = new Vector2(Mathf.Round(x), Mathf.Round(y));
+            rt.sizeDelta = new Vector2(Mathf.Round(w), Mathf.Round(h));
+            return rt;
+        }
+
+        public static RectTransform Stretch(RectTransform rt, float left = 0, float top = 0, float right = 0, float bottom = 0)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(left, bottom);
+            rt.offsetMax = new Vector2(-right, -top);
+            return rt;
+        }
+
+        public static Image Box(Transform parent, string name, Color color, bool raycast = false)
+        {
+            var rt = Rect(parent, name);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = PixelTextures.White;
+            img.color = color;
+            img.raycastTarget = raycast;
+            return img;
+        }
+
+        public static Text Label(Transform parent, string name, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft,
+            bool bold = false, bool shadow = true)
+        {
+            var rt = Rect(parent, name);
+            var t = rt.gameObject.AddComponent<Text>();
+            t.font = Font;
+            t.fontSize = size;
+            t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            t.color = color;
+            t.alignment = align;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            t.supportRichText = true;
+            if (shadow)
+            {
+                var s = rt.gameObject.AddComponent<Shadow>();
+                s.effectColor = new Color(0, 0, 0, 0.6f);
+                s.effectDistance = new Vector2(1, -1);
+            }
+            return t;
+        }
+
+        public sealed class ButtonParts
+        {
+            public Button Button;
+            public Image Image;
+            public Text Label;
+            public Text Sub;
+        }
+
+        /// <summary>단색 버튼. sub가 있으면 두 줄 (위: 작은 글씨, 아래: 굵은 글씨).</summary>
+        public static ButtonParts Button(Transform parent, string name, string label, UnityAction onClick, int size = 12,
+            bool twoLines = false)
+        {
+            var img = Box(parent, name, ButtonColor, raycast: true);
+            var b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            var colors = b.colors;
+            colors.pressedColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+            colors.disabledColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+            b.colors = colors;
+            if (onClick != null) b.onClick.AddListener(onClick);
+            var parts = new ButtonParts { Button = b, Image = img };
+            if (twoLines)
+            {
+                parts.Label = Label(img.transform, "Top", size - 1, Text, TextAnchor.MiddleCenter);
+                Stretch(parts.Label.rectTransform, 2, 2, 2, 0);
+                parts.Label.rectTransform.anchorMin = new Vector2(0, 0.5f);
+                parts.Label.rectTransform.offsetMin = new Vector2(2, 0);
+                parts.Sub = Label(img.transform, "Bottom", size, Text, TextAnchor.MiddleCenter, bold: true);
+                Stretch(parts.Sub.rectTransform, 2, 0, 2, 2);
+                parts.Sub.rectTransform.anchorMax = new Vector2(1, 0.5f);
+                parts.Sub.rectTransform.offsetMax = new Vector2(-2, 0);
+            }
+            else
+            {
+                parts.Label = Label(img.transform, "Label", size, Text, TextAnchor.MiddleCenter, bold: true);
+                Stretch(parts.Label.rectTransform);
+            }
+            parts.Label.text = label;
+            return parts;
+        }
+
+        public static void SetText(Text t, string s)
+        {
+            if (t != null && t.text != s) t.text = s;
+        }
+    }
+
+    /// <summary>가로 막대 (체력·경험치·진행). 채움 폭은 픽셀 단위로 맞춘다.</summary>
+    public sealed class Bar
+    {
+        readonly RectTransform root;
+        readonly RectTransform fill;
+        readonly Image fillImage;
+        float lastRatio = -1;
+
+        public Bar(Transform parent, string name, Color background, Color color, Text label = null)
+        {
+            var bg = Ui.Box(parent, name, background);
+            root = bg.rectTransform;
+            fillImage = Ui.Box(root, "Fill", color);
+            fill = fillImage.rectTransform;
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = new Vector2(0, 1);
+            fill.pivot = new Vector2(0, 0.5f);
+            fill.anchoredPosition = Vector2.zero;
+            fill.sizeDelta = Vector2.zero;
+            Label = label;
+        }
+
+        public RectTransform Root => root;
+        public Text Label { get; set; }
+
+        public void SetColor(Color c) => fillImage.color = c;
+
+        public void Set(double ratio)
+        {
+            float r = Mathf.Clamp01((float)ratio);
+            if (Mathf.Approximately(r, lastRatio)) return;
+            lastRatio = r;
+            fill.sizeDelta = new Vector2(Mathf.Round(r * root.sizeDelta.x), 0);
+        }
+
+        public void SetActive(bool on)
+        {
+            if (root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
+        }
+    }
+
+    /// <summary>떠오르며 사라지는 글씨 (피해량·획득량). 좌표는 월드와 같은 논리 픽셀.</summary>
+    public sealed class FloatingTexts
+    {
+        sealed class Item
+        {
+            public Text Text;
+            public Vector2 Start;
+            public float Age;
+            public float Life;
+            public float Rise;
+            public Color Color;
+        }
+
+        readonly RectTransform layer;
+        readonly List<Item> active = new List<Item>();
+        readonly Stack<Item> free = new Stack<Item>();
+
+        public FloatingTexts(RectTransform layer)
+        {
+            this.layer = layer;
+        }
+
+        public void Spawn(string text, Vector2 at, Color color, int size = 11, bool bold = true, float life = 0.8f, float rise = 20f)
+        {
+            Item it;
+            if (free.Count > 0)
+            {
+                it = free.Pop();
+                it.Text.gameObject.SetActive(true);
+            }
+            else
+            {
+                it = new Item { Text = Ui.Label(layer, "Float", size, color, TextAnchor.LowerCenter) };
+                Ui.BottomLeft(it.Text.rectTransform, 0, 0, 160, 20);
+                it.Text.rectTransform.pivot = new Vector2(0.5f, 0);
+            }
+            it.Text.text = text;
+            it.Text.fontSize = size;
+            it.Text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            it.Color = color;
+            it.Start = at;
+            it.Age = 0;
+            it.Life = life;
+            it.Rise = rise;
+            it.Text.transform.SetAsLastSibling();
+            Place(it);
+            active.Add(it);
+        }
+
+        public void Tick(float dt)
+        {
+            for (int i = active.Count - 1; i >= 0; i--)
+            {
+                var it = active[i];
+                it.Age += dt;
+                if (it.Age >= it.Life)
+                {
+                    it.Text.gameObject.SetActive(false);
+                    active.RemoveAt(i);
+                    free.Push(it);
+                    continue;
+                }
+                Place(it);
+            }
+        }
+
+        public void Clear()
+        {
+            foreach (var it in active)
+            {
+                it.Text.gameObject.SetActive(false);
+                free.Push(it);
+            }
+            active.Clear();
+        }
+
+        static void Place(Item it)
+        {
+            float t = it.Age / it.Life;
+            float ease = 1f - (1f - t) * (1f - t);
+            it.Text.rectTransform.anchoredPosition = new Vector2(Mathf.Round(it.Start.x), Mathf.Round(it.Start.y + it.Rise * ease));
+            var c = it.Color;
+            c.a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+            it.Text.color = c;
+        }
+    }
+
+    /// <summary>전투 영역 가운데에 잠깐 뜨는 알림 (클리어·실패·레벨업).</summary>
+    public sealed class Banner
+    {
+        readonly Text text;
+        float left;
+        float total;
+
+        public Banner(RectTransform parent, float y)
+        {
+            text = Ui.Label(parent, "Banner", 16, Color.white, TextAnchor.MiddleCenter, bold: true);
+            text.rectTransform.anchorMin = new Vector2(0, 1);
+            text.rectTransform.anchorMax = new Vector2(1, 1);
+            text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            text.rectTransform.anchoredPosition = new Vector2(0, -Mathf.Round(y));
+            text.rectTransform.sizeDelta = new Vector2(0, 40);
+            text.gameObject.SetActive(false);
+        }
+
+        public void Show(string message, Color color, float seconds = 1.6f)
+        {
+            text.text = message;
+            text.color = color;
+            left = total = seconds;
+            text.gameObject.SetActive(true);
+        }
+
+        public void Tick(float dt)
+        {
+            if (left <= 0) return;
+            left -= dt;
+            if (left <= 0)
+            {
+                text.gameObject.SetActive(false);
+                return;
+            }
+            var c = text.color;
+            c.a = Mathf.Clamp01(left / Mathf.Min(0.4f, total));
+            text.color = c;
+        }
+    }
+}

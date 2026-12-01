@@ -1,0 +1,25 @@
+{
+  "note": "챕터 구성 (D71). 배경 색은 임시 (D73, 하늘과 땅). alt=true면 다른 색 시트(_alt)",
+  "chapters": [
+    { "name": "초원",        "skyTop": "#5DB8F0", "skyBottom": "#BDE6FF", "grass": "#6CC04A", "ground": "#3F8F3A", "groundAlt": "#367C32",
+      "monsters": [ { "species": "slime", "alt": false }, { "species": "bat", "alt": false } ], "boss": { "species": "king_slime", "alt": false } },
+    { "name": "호숫가",      "skyTop": "#6FC3E3", "skyBottom": "#D6F2FA", "grass": "#86C978", "ground": "#C9B27C", "groundAlt": "#B89F68",
+      "monsters": [ { "species": "slime", "alt": true }, { "species": "bat", "alt": false } ], "boss": { "species": "king_slime", "alt": true } },
+    { "name": "동굴",        "skyTop": "#241E2C", "skyBottom": "#4A3F55", "grass": "#6B5E73", "ground": "#4A4152", "groundAlt": "#3E3645",
+      "monsters": [ { "species": "bat", "alt": false }, { "species": "goblin", "alt": false } ], "boss": { "species": "bat_lord", "alt": false } },
+    { "name": "깊은 동굴",   "skyTop": "#140F1C", "skyBottom": "#2E2240", "grass": "#4B3A5E", "ground": "#2E2538", "groundAlt": "#261F2F",
+      "monsters": [ { "species": "bat", "alt": true }, { "species": "slime", "alt": true } ], "boss": { "species": "bat_lord", "alt": true } },
+    { "name": "고블린 마을", "skyTop": "#F0A868", "skyBottom": "#FAD9A8", "grass": "#8DB255", "ground": "#9C6B3F", "groundAlt": "#8A5D36",
+      "monsters": [ { "species": "goblin", "alt": false }, { "species": "slime", "alt": false } ], "boss": { "species": "goblin_chief", "alt": false } },
+    { "name": "화산 기슭",   "skyTop": "#4A1616", "skyBottom": "#A04428", "grass": "#6B3A2A", "ground": "#3D2620", "groundAlt": "#33201B",
+      "monsters": [ { "species": "goblin", "alt": true }, { "species": "bat", "alt": true } ], "boss": { "species": "goblin_chief", "alt": true } },
+    { "name": "묘지",        "skyTop": "#232B45", "skyBottom": "#56607E", "grass": "#4F6B4A", "ground": "#3B4038", "groundAlt": "#333830",
+      "monsters": [ { "species": "skeleton", "alt": false }, { "species": "bat", "alt": false } ], "boss": { "species": "skeleton_king", "alt": false } },
+    { "name": "저주받은 성", "skyTop": "#180F28", "skyBottom": "#3E2A5C", "grass": "#5A4A6E", "ground": "#3A3245", "groundAlt": "#312A3B",
+      "monsters": [ { "species": "skeleton", "alt": true }, { "species": "goblin", "alt": true } ], "boss": { "species": "skeleton_king", "alt": true } },
+    { "name": "바위 산",     "skyTop": "#8199B0", "skyBottom": "#C9D6E0", "grass": "#9A9A8E", "ground": "#7A756B", "groundAlt": "#6C675E",
+      "monsters": [ { "species": "golem", "alt": false }, { "species": "skeleton", "alt": false } ], "boss": { "species": "golem_titan", "alt": false } },
+    { "name": "용암 지대",   "skyTop": "#2E0B08", "skyBottom": "#8C2A12", "grass": "#E2571E", "ground": "#3B2A24", "groundAlt": "#2F211C",
+      "monsters": [ { "species": "golem", "alt": true }, { "species": "goblin", "alt": true } ], "boss": { "species": "golem_titan", "alt": true } }
+  ]
+}

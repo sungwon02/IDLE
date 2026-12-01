@@ -1,0 +1,101 @@
+{
+ "cell": [
+  96,
+  96
+ ],
+ "pivot_px": [
+  48,
+  95
+ ],
+ "pivot_unity": [
+  0.5,
+  0.0
+ ],
+ "ppu": 32,
+ "note": "종마다 시트 하나. 줄 = 동작(대기·이동, 공격, 피격, 사망), 왼쪽부터 프레임. 왼쪽을 봄. 공격 판정은 hit_frame(0부터)",
+ "animations": [
+  {
+   "name": "idle",
+   "label": "대기·이동",
+   "row": 0,
+   "frames": 4,
+   "durations_ms": [
+    150,
+    150,
+    150,
+    150
+   ],
+   "loop": true
+  },
+  {
+   "name": "attack",
+   "label": "공격",
+   "row": 1,
+   "frames": 4,
+   "durations_ms": [
+    110,
+    80,
+    120,
+    150
+   ],
+   "loop": false,
+   "hit_frame": 2
+  },
+  {
+   "name": "hit",
+   "label": "피격",
+   "row": 2,
+   "frames": 2,
+   "durations_ms": [
+    100,
+    150
+   ],
+   "loop": false
+  },
+  {
+   "name": "death",
+   "label": "사망",
+   "row": 3,
+   "frames": 4,
+   "durations_ms": [
+    110,
+    110,
+    130,
+    600
+   ],
+   "loop": false
+  }
+ ],
+ "species": [
+  {
+   "name": "slime",
+   "label": "슬라임",
+   "sheet": "slime_anim_sheet.png",
+   "sheet_alt": "slime_alt_anim_sheet.png"
+  },
+  {
+   "name": "bat",
+   "label": "박쥐",
+   "sheet": "bat_anim_sheet.png",
+   "sheet_alt": "bat_alt_anim_sheet.png"
+  },
+  {
+   "name": "goblin",
+   "label": "고블린",
+   "sheet": "goblin_anim_sheet.png",
+   "sheet_alt": "goblin_alt_anim_sheet.png"
+  },
+  {
+   "name": "skeleton",
+   "label": "해골",
+   "sheet": "skeleton_anim_sheet.png",
+   "sheet_alt": "skeleton_alt_anim_sheet.png"
+  },
+  {
+   "name": "golem",
+   "label": "골렘",
+   "sheet": "golem_anim_sheet.png",
+   "sheet_alt": "golem_alt_anim_sheet.png"
+  }
+ ]
+}

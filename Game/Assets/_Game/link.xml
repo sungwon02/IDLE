@@ -1,0 +1,7 @@
+<!-- IL2CPP(iOS)에서 JSON 읽기·쓰기가 리플렉션으로 쓰는 타입이 빠지지 않게 보존한다 -->
+<linker>
+  <assembly fullname="IdleGame.Core" preserve="all" />
+  <assembly fullname="IdleGame.Domain" preserve="all" />
+  <assembly fullname="IdleGame.Infrastructure" preserve="all" />
+  <assembly fullname="IdleGame.Presentation" preserve="all" />
+</linker>
