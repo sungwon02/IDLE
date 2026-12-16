@@ -25,6 +25,7 @@ namespace IdleGame.EditorTools
             ("Art/hero", "Assets/_Game/Resources/Art/Hero", new[] { "hero_v2_anim_sheet.png", "hero_v2_anim.json" }),
             ("Art/monsters", "Assets/_Game/Resources/Art/Monsters", new[] { "*_anim_sheet.png", "monsters_anim.json" }),
             ("Art/bosses", "Assets/_Game/Resources/Art/Bosses", new[] { "*_anim_sheet.png", "bosses_anim.json" }),
+            ("Art/ui", "Assets/_Game/Resources/Art/UI", new[] { "*.png", "ui_atlas.json" }),   // UI 키트 (Tools/pixel/ui_v1.py)
         };
 
         [MenuItem("IdleGame/Setup Project")]

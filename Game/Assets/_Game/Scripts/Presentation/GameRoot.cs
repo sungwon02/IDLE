@@ -40,6 +40,8 @@ namespace IdleGame.Presentation
         HudView hud;
         BattleOverlay overlay;
         UpgradePanel panel;
+        GoalBar goal;
+        BottomTabBar tabs;
         DevPanel dev;
         FloatingTexts floats;
         Banner banner;
@@ -139,6 +141,7 @@ namespace IdleGame.Presentation
             {
                 uiTimer = UiRefreshSeconds;
                 hud.Refresh();
+                goal.Refresh();
                 panel.Refresh();
                 dev?.Refresh();
             }
@@ -200,7 +203,18 @@ namespace IdleGame.Presentation
             uiRoot = new GameObject("UI", typeof(RectTransform));
             uiRoot.layer = 5;
             var canvas = uiRoot.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            if (ScreenLayout.Override.HasValue)
+            {
+                // 스크린샷용: 카메라가 UI까지 그림 파일(RenderTexture)로 그리게 한다 (ScreenshotTests)
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 5;
+                canvas.sortingOrder = 100;
+            }
+            else
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            }
             canvas.pixelPerfect = true;
             var scaler = uiRoot.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
@@ -209,11 +223,14 @@ namespace IdleGame.Presentation
             uiRoot.AddComponent<GraphicRaycaster>();
             var rootRt = (RectTransform)uiRoot.transform;
 
-            // 배경 판: 위(노치까지)·아래(홈 표시줄까지)
-            var topBg = Ui.Box(rootRt, "TopBg", new Color32(10, 12, 18, 170));
+            // 배경 판: 위(노치까지)는 어두운 띠 + 금색 선, 아래는 목표 줄·강화 패널을 감싸는 틀 (UI v1, 05_ui_design.md)
+            var topBg = Ui.Box(rootRt, "TopBg", new Color32(12, 14, 22, 240));
             Ui.BottomLeft(topBg.rectTransform, 0, layout.BattleTop, w + 2, layout.Height - layout.BattleTop + 2);
-            var bottomBg = Ui.Box(rootRt, "BottomBg", Ui.PanelColor);
-            Ui.BottomLeft(bottomBg.rectTransform, 0, 0, w + 2, layout.BattleBottom);
+            var topLine = Ui.Box(rootRt, "TopLine", new Color32(212, 150, 46, 255));
+            Ui.BottomLeft(topLine.rectTransform, 0, layout.BattleTop, w + 2, 1);
+            float tabTop = layout.SafeBottom + ScreenLayout.TabBarHeight;
+            var bottomBg = UiSkin.Frame(rootRt, "BottomPanel", "panel");
+            Ui.BottomLeft(bottomBg.rectTransform, -4, tabTop - 6, w + 8, layout.BattleBottom - tabTop + 8);
 
             // 월드와 같은 좌표를 쓰는 층 (체력 막대·떠오르는 글씨)
             var worldLayer = Ui.BottomLeft(Ui.Rect(rootRt, "WorldLayer"), 0, 0, w, layout.Height);
@@ -222,19 +239,24 @@ namespace IdleGame.Presentation
             float safeW = w - layout.SafeLeft - layout.SafeRight;
             var hudArea = Ui.BottomLeft(Ui.Rect(rootRt, "HudArea"), layout.SafeLeft, layout.BattleTop, safeW, ScreenLayout.HudHeight);
             var battleArea = Ui.BottomLeft(Ui.Rect(rootRt, "BattleArea"), layout.SafeLeft, layout.BattleBottom, safeW, ScreenLayout.BattleHeight);
-            float panelHeight = layout.BattleBottom - layout.SafeBottom;
-            var panelArea = Ui.BottomLeft(Ui.Rect(rootRt, "PanelArea"), layout.SafeLeft, layout.SafeBottom, safeW, panelHeight);
+            var goalArea = Ui.BottomLeft(Ui.Rect(rootRt, "GoalArea"), layout.SafeLeft, layout.BattleBottom - ScreenLayout.GoalBarHeight,
+                safeW, ScreenLayout.GoalBarHeight);
+            float panelHeight = layout.BattleBottom - ScreenLayout.GoalBarHeight - tabTop;
+            var panelArea = Ui.BottomLeft(Ui.Rect(rootRt, "PanelArea"), layout.SafeLeft, tabTop, safeW, panelHeight);
 
             floats = new FloatingTexts(worldLayer);
             banner = new Banner(battleArea, 120);
             battle = new BattleView(session, layout, chapters, world.transform, floats, banner);
             hud = new HudView(session, hudArea, safeW);
             overlay = new BattleOverlay(session, battle, chapters, battleArea, worldLayer, safeW);
+            goal = new GoalBar(session, goalArea, safeW);
             panel = new UpgradePanel(session, panelArea, safeW, panelHeight);
+            tabs = new BottomTabBar(rootRt, w, layout.SafeLeft, safeW, layout.SafeBottom, banner);
             dev = DevPanel.Enabled ? new DevPanel(session, battleArea, safeW, ResetProgress) : null;
             worldLayer.SetAsLastSibling();
 
             hud.Refresh();
+            goal.Refresh();
             panel.Refresh();
             overlay.Refresh(true);
             Debug.Log($"[Screen] {layout.PixelWidth}x{layout.PixelHeight} → 배율 {layout.Scale}, 논리 {layout.Width}x{layout.Height}, " +

@@ -13,9 +13,16 @@ namespace IdleGame.Presentation
     {
         public const int Ppu = 32;
         public const int RefWidth = 360;
-        public const float HudHeight = 52;
+        public const float HudHeight = 60;
         public const float BattleHeight = 288;
         public const float GroundHeight = 64;
+        /// <summary>전투 영역 바로 아래 "목표" 줄.</summary>
+        public const float GoalBarHeight = 30;
+        /// <summary>맨 아래 탭 바 (안전 영역 위 부분).</summary>
+        public const float TabBarHeight = 52;
+
+        /// <summary>테스트용 화면 크기 (스크린샷: 아이폰 크기를 그림으로 뽑을 때). null이면 실제 화면.</summary>
+        public static (int width, int height, Rect safe)? Override;
 
         public int PixelWidth { get; private set; }
         public int PixelHeight { get; private set; }
@@ -27,7 +34,15 @@ namespace IdleGame.Presentation
         public float SafeLeft { get; private set; }
         public float SafeRight { get; private set; }
 
-        public static ScreenLayout Current() => Compute(Screen.width, Screen.height, Screen.safeArea);
+        public static ScreenLayout Current()
+        {
+            if (Override.HasValue)
+            {
+                var o = Override.Value;
+                return Compute(o.width, o.height, o.safe);
+            }
+            return Compute(Screen.width, Screen.height, Screen.safeArea);
+        }
 
         public static ScreenLayout Compute(int pixelWidth, int pixelHeight, Rect safe)
         {

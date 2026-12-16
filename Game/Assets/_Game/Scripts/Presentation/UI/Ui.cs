@@ -173,39 +173,49 @@ namespace IdleGame.Presentation
         }
     }
 
-    /// <summary>가로 막대 (체력·경험치·진행). 채움 폭은 픽셀 단위로 맞춘다.</summary>
+    /// <summary>
+    /// 가로 막대 (체력·경험치·진행). UI 키트의 홈(bar_bg) 안에 흰 바탕 채움(bar_fill)을 색으로 물들여 채운다.
+    /// 채움은 테두리 안쪽 1픽셀 들여서, 폭은 픽셀 단위로 맞춘다.
+    /// </summary>
     public sealed class Bar
     {
         readonly RectTransform root;
         readonly RectTransform fill;
         readonly Image fillImage;
         float lastRatio = -1;
+        float lastWidth = -1;
 
-        public Bar(Transform parent, string name, Color background, Color color, Text label = null)
+        public Bar(Transform parent, string name, Color color)
         {
-            var bg = Ui.Box(parent, name, background);
+            var bg = UiSkin.Frame(parent, name, "bar_bg");
             root = bg.rectTransform;
-            fillImage = Ui.Box(root, "Fill", color);
+            fillImage = UiSkin.Frame(root, "Fill", "bar_fill");
+            fillImage.color = color;
             fill = fillImage.rectTransform;
             fill.anchorMin = Vector2.zero;
             fill.anchorMax = new Vector2(0, 1);
             fill.pivot = new Vector2(0, 0.5f);
-            fill.anchoredPosition = Vector2.zero;
-            fill.sizeDelta = Vector2.zero;
-            Label = label;
+            fill.anchoredPosition = new Vector2(1, 0);
+            fill.sizeDelta = new Vector2(0, -2);
         }
 
         public RectTransform Root => root;
-        public Text Label { get; set; }
 
-        public void SetColor(Color c) => fillImage.color = c;
+        public void SetColor(Color c)
+        {
+            if (fillImage.color != c) fillImage.color = c;
+        }
 
         public void Set(double ratio)
         {
             float r = Mathf.Clamp01((float)ratio);
-            if (Mathf.Approximately(r, lastRatio)) return;
+            float inner = Mathf.Max(0, root.sizeDelta.x - 2);
+            if (Mathf.Approximately(r, lastRatio) && Mathf.Approximately(inner, lastWidth)) return;
             lastRatio = r;
-            fill.sizeDelta = new Vector2(Mathf.Round(r * root.sizeDelta.x), 0);
+            lastWidth = inner;
+            float px = Mathf.Round(r * inner);
+            fill.sizeDelta = new Vector2(px, -2);
+            fillImage.enabled = px >= 1;
         }
 
         public void SetActive(bool on)
@@ -220,6 +230,7 @@ namespace IdleGame.Presentation
         sealed class Item
         {
             public Text Text;
+            public Outline Outline;
             public Vector2 Start;
             public float Age;
             public float Life;
@@ -246,8 +257,11 @@ namespace IdleGame.Presentation
             }
             else
             {
-                it = new Item { Text = Ui.Label(layer, "Float", size, color, TextAnchor.LowerCenter) };
-                Ui.BottomLeft(it.Text.rectTransform, 0, 0, 160, 20);
+                // 상용 방치형처럼 굵은 외곽선 숫자 (UI v1): 그림자 대신 어두운 외곽선
+                it = new Item { Text = Ui.Label(layer, "Float", size, color, TextAnchor.LowerCenter, shadow: false) };
+                it.Outline = it.Text.gameObject.AddComponent<Outline>();
+                it.Outline.effectDistance = new Vector2(1, -1);
+                Ui.BottomLeft(it.Text.rectTransform, 0, 0, 200, 24);
                 it.Text.rectTransform.pivot = new Vector2(0.5f, 0);
             }
             it.Text.text = text;
@@ -298,6 +312,7 @@ namespace IdleGame.Presentation
             var c = it.Color;
             c.a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
             it.Text.color = c;
+            if (it.Outline != null) it.Outline.effectColor = new Color(0.07f, 0.04f, 0.1f, 0.9f * c.a);
         }
     }
 

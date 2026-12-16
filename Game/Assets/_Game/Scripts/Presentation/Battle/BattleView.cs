@@ -129,7 +129,7 @@ namespace IdleGame.Presentation
                     enemy.Flash = FlashTime;
                     if (!enemy.Anim.IsPlaying("attack")) enemy.Anim.Play("hit", 1f, true);
                     floats.Spawn(KoreanNumberFormatter.Format(e.Amount) + (e.Flag ? "!" : ""), EnemyHead + new Vector2(Jitter(), 2),
-                        e.Flag ? new Color32(255, 214, 64, 255) : Color.white, e.Flag ? 14 : 11);
+                        e.Flag ? new Color32(255, 196, 48, 255) : Color.white, e.Flag ? 17 : 12, rise: e.Flag ? 26f : 20f);
                     break;
                 case GameEventType.EnemyAttacked:
                     hero.Flash = FlashTime;

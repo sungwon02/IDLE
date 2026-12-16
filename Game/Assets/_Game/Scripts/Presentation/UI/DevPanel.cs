@@ -21,7 +21,7 @@ namespace IdleGame.Presentation
         public DevPanel(GameSession session, RectTransform battleArea, float width, Action resetProgress)
         {
             var open = Ui.Button(battleArea, "DevButton", "테스트", null, 10);
-            Ui.TopRight(open.Image.rectTransform, 10, 52, 44, 18);
+            Ui.TopLeft(open.Image.rectTransform, 6, 60, 44, 18);   // 왼쪽 "자동 보스" 칸 아래 (UI v1)
             open.Image.color = new Color32(60, 60, 70, 200);
 
             window = Ui.Box(battleArea, "DevWindow", new Color32(15, 17, 24, 235), raycast: true).rectTransform;

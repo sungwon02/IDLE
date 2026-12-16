@@ -12,6 +12,7 @@
 - `Docs/02_tech_design.md` — Unity 구조, 저장, 해상도, 검증 방법
 - `Docs/03_art_guide.md` — 픽셀 규격, 무료 에셋 다듬기, 이미지 작업 방식
 - `Docs/04_balance_sim.md` — 밸런스 시뮬레이션 결과와 조정안 (도구: `Tools/balance/`)
+- `Docs/05_ui_design.md` — UI 배치·상태·UI 키트 (📝 v1 초안, 그림 도구: `Tools/pixel/ui_v1.py`)
 - `Docs/asset_licenses.md` — 외부 에셋 라이선스 대장
 
 ## 기본 사실

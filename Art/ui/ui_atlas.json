@@ -1,0 +1,510 @@
+{
+ "ppu": 32,
+ "note": "UI 키트 v1 (Tools/pixel/ui_v1.py가 생성). border는 Unity 순서 [왼쪽, 아래, 오른쪽, 위], 0이면 늘리지 않는 아이콘. 9-slice 그림은 늘어나는 가운데 줄·칸이 모두 같아 어떤 크기로 늘려도 깨지지 않음. bar_fill은 흰색 바탕이라 코드에서 색을 곱해 씀. 반투명은 pill·bar_bg 채움(알파 215)과 dim(알파 160)뿐. portrait_frame은 가운데 36x36이 투명 (얼굴을 아래에 그림).",
+ "sprites": [
+  {
+   "name": "panel",
+   "file": "panel.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    8,
+    8,
+    8
+   ]
+  },
+  {
+   "name": "panel_inner",
+   "file": "panel_inner.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    5,
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "name": "plate",
+   "file": "plate.png",
+   "w": 32,
+   "h": 20,
+   "border": [
+    10,
+    6,
+    10,
+    6
+   ]
+  },
+  {
+   "name": "pill",
+   "file": "pill.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    7,
+    7,
+    7,
+    7
+   ]
+  },
+  {
+   "name": "row",
+   "file": "row.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  {
+   "name": "slot",
+   "file": "slot.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  {
+   "name": "btn_green",
+   "file": "btn_green.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "name": "btn_blue",
+   "file": "btn_blue.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "name": "btn_red",
+   "file": "btn_red.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "name": "btn_gold",
+   "file": "btn_gold.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "name": "btn_gray",
+   "file": "btn_gray.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    9,
+    8,
+    7
+   ]
+  },
+  {
+   "name": "chip_on",
+   "file": "chip_on.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  {
+   "name": "chip_off",
+   "file": "chip_off.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  {
+   "name": "tab_bar",
+   "file": "tab_bar.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  {
+   "name": "tab_on",
+   "file": "tab_on.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  {
+   "name": "bar_bg",
+   "file": "bar_bg.png",
+   "w": 8,
+   "h": 8,
+   "border": [
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "name": "bar_fill",
+   "file": "bar_fill.png",
+   "w": 8,
+   "h": 6,
+   "border": [
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "name": "dim",
+   "file": "dim.png",
+   "w": 4,
+   "h": 4,
+   "border": [
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "ico_coin",
+   "file": "ico_coin.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_ruby",
+   "file": "ico_ruby.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_sp",
+   "file": "ico_sp.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_boss",
+   "file": "ico_boss.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_flag",
+   "file": "ico_flag.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_lock",
+   "file": "ico_lock.png",
+   "w": 12,
+   "h": 12,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_gear",
+   "file": "ico_gear.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_auto",
+   "file": "ico_auto.png",
+   "w": 16,
+   "h": 16,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_clock",
+   "file": "ico_clock.png",
+   "w": 12,
+   "h": 12,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "badge",
+   "file": "badge.png",
+   "w": 10,
+   "h": 10,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_atk",
+   "file": "ico_stat_atk.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_hp",
+   "file": "ico_stat_hp.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_critRate",
+   "file": "ico_stat_critRate.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_critDmg",
+   "file": "ico_stat_critDmg.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_atkSpeed",
+   "file": "ico_stat_atkSpeed.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_moveSpeed",
+   "file": "ico_stat_moveSpeed.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_wonGain",
+   "file": "ico_stat_wonGain.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_stat_expGain",
+   "file": "ico_stat_expGain.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_tab_grow",
+   "file": "ico_tab_grow.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_tab_equip",
+   "file": "ico_tab_equip.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_tab_gacha",
+   "file": "ico_tab_gacha.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_tab_book",
+   "file": "ico_tab_book.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "ico_tab_quest",
+   "file": "ico_tab_quest.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "portrait_frame",
+   "file": "portrait_frame.png",
+   "w": 44,
+   "h": 44,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}
