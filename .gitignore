@@ -23,9 +23,11 @@
 /Game/.gradle/
 /Game/ExportedObj/
 /Game/.consulo/
+/Game/.vsconfig
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user

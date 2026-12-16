@@ -52,6 +52,7 @@ namespace IdleGame.Presentation
         float lastSave;
         float uiTimer;
         bool resetting;
+        string pendingNotice;
 
         void Awake()
         {
@@ -66,8 +67,9 @@ namespace IdleGame.Presentation
                 chapters = new ChapterArt();
 
                 repo = new LocalJsonSaveRepository(SaveDirectoryOverride ?? Application.persistentDataPath);
-                var loaded = repo.Load();
+                var loaded = repo.LoadForStart(time.UtcNow);
                 foreach (var problem in loaded.Problems) Debug.LogWarning("[Save] 읽지 못함: " + problem);
+                if (loaded.KeptUnreadableIn != null) Debug.LogWarning("[Save] 읽지 못한 저장 파일을 보관함: " + loaded.KeptUnreadableIn);
                 PlayerState player;
                 if (loaded.Data != null)
                 {
@@ -87,6 +89,14 @@ namespace IdleGame.Presentation
                 cam.backgroundColor = Ui.PanelColor;
                 EnsureEventSystem();
                 BuildViews();
+                // D76: 읽지 못한 파일은 보관했고, 무엇으로 시작했는지 알린다. 가장 최근 저장(save.json)으로 이어가면
+                // (쓰다 만 임시 파일·손상된 백업만 보관한 경우) 진행에 변화가 없으므로 알리지 않는다.
+                if (loaded.KeptUnreadableIn != null && loaded.Source != SaveSource.Main)
+                {
+                    pendingNotice = loaded.Data == null
+                        ? "저장을 읽지 못해 새로 시작해요\n<size=11>읽지 못한 파일은 따로 보관했어요</size>"
+                        : "최근 저장을 읽지 못했어요\n<size=11>이전 저장으로 이어갑니다</size>";
+                }
 
                 if (loaded.Data == null) SaveNow();
                 lastSave = Time.unscaledTime;
@@ -104,6 +114,13 @@ namespace IdleGame.Presentation
             float dt = Time.deltaTime;
 
             if (Screen.width != screenWidth || Screen.height != screenHeight || Screen.safeArea != safeArea) BuildViews();
+
+            // 시작 알림은 Unity 시작 화면이 끝난 뒤에 띄운다 (그 뒤에서 시간이 흘러 버리지 않게)
+            if (pendingNotice != null && UnityEngine.Rendering.SplashScreen.isFinished)
+            {
+                banner.Show(pendingNotice, new Color32(255, 170, 90, 255), 6f);
+                pendingNotice = null;
+            }
 
             session.Tick(dt);
             events.Clear();

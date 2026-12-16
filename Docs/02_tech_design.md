@@ -88,9 +88,10 @@ Game/Assets/_Game/
 | 항목 | 내용 |
 |---|---|
 | 인터페이스 | `ISaveRepository { Load(); Save(data); }` → 지금은 `LocalJsonSaveRepository`, 이후 `ServerSaveRepository` |
-| 형식 | JSON (Unity 공식 패키지 `com.unity.nuget.newtonsoft-json`) |
+| 형식 | JSON (Unity 공식 패키지 `com.unity.nuget.newtonsoft-json` 3.2.2 — `Packages/manifest.json`에 직접 선언. 2026-12-16 전에는 `com.unity.pipeline`을 통해 간접으로만 들어와 있었음) |
 | 위치 | `Application.persistentDataPath/save.json` + 백업 `save.bak` (+ 쓰는 중 `save.tmp`, 손상돼 밀려난 `save.corrupt`) |
 | 안전한 쓰기 | `save.tmp`에 쓰기 → 다시 읽어 검증 → 기존 파일을 `.bak`으로 → 교체. 도중에 꺼져도 둘 중 하나는 남음. 읽을 때는 `save.json` → `save.tmp` → `save.bak` 순서로 검증을 통과하는 것을 쓴다. 현재 파일이 손상돼 있으면 `.bak`을 덮지 않고 `save.corrupt`로 밀어 둔다 ✅ 1단계 |
+| 시작할 때 읽지 못한 파일 | 게임 시작은 `LoadForStart`: `save.json`·`save.tmp`·`save.bak` 중 있는데 읽지 못한 파일(손상, 더 새 버전, 읽기 오류)은 `unreadable/<yyyyMMdd-HHmmss>/`(같은 초면 `-2`, `-3`…)로 옮겨 보관한 뒤, 읽은 저장이 있으면 그것으로, 없으면 새 게임으로 시작하고 화면에 알림을 띄운다. 그래서 이어지는 저장이 그 파일을 덮지 않는다. 파일마다 한 번만 읽어 시작할 저장과 옮길 파일을 함께 정한다. `save.json`·`save.bak`을 옮기지 못하면 예외 → 시작 오류 화면 (저장하지 않음). 쓰다 만 `save.tmp`는 옮기지 못해도 시작한다 (다음 저장이 덮음). 알림은 Unity 시작 화면이 끝난 뒤 띄우고, 가장 최근 저장(`save.json`)으로 이어가는 경우에는 띄우지 않는다. 보관한 파일은 자동으로 되살리지 않는다 (2단계 전 재검토) ✅ D76 |
 | 저장 시점 | 강화·뽑기·합성·스테이지 클리어·레벨업 직후 (1초에 한 번까지), 30초마다, 앱이 백그라운드로 갈 때 (`OnApplicationPause(true)`). Android는 종료 시점(`OnApplicationQuit`)이 보장되지 않으므로 Pause가 핵심 |
 | 버전 관리 | `saveVersion` 필드 + 버전별 변환 함수 (마이그레이션). 지금 버전 1. 더 새 버전 파일은 읽지 않는다 |
 | 손상 감지 | 파일 = `{ format, checksum, payload }`. `payload`의 SHA-256을 `checksum`에 저장하고, 불일치하면 다음 후보(`.tmp`·`.bak`)에서 복구. 조작 방지 목적이 아님 (조작 방지는 서버 이후) ✅ 1단계 |

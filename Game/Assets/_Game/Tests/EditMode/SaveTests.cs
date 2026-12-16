@@ -173,5 +173,141 @@ namespace IdleGame.Tests
             Assert.AreEqual(0, s.Battle.Kills);
             Assert.AreEqual(s.Stats.Hp, s.Battle.HeroHp, 1e-9);
         }
+
+        // ---------------------------------------------------------------- 시작할 때 읽지 못한 파일 보관 (D76)
+
+        [Test]
+        public void StartWithNewerVersionOnly_KeepsFileAndNewGameNeverOverwritesIt()
+        {
+            var d = SaveMapper.ToSave(Sample(100, 5), DateTime.UtcNow);
+            d.SaveVersion = SaveData.CurrentVersion + 1;
+            Directory.CreateDirectory(dir);
+            string future = LocalJsonSaveRepository.Serialize(d);
+            File.WriteAllText(repo.MainPath, future);
+
+            var r = repo.LoadForStart(new DateTime(2026, 12, 16, 9, 0, 0, DateTimeKind.Utc));
+            Assert.IsNull(r.Data);
+            Assert.IsNotNull(r.KeptUnreadableIn);
+            string kept = Path.Combine(r.KeptUnreadableIn, "save.json");
+            Assert.AreEqual(future, File.ReadAllText(kept));
+            Assert.IsFalse(File.Exists(repo.MainPath));
+
+            // 새 게임을 여러 번 저장해도 (현재 → 백업 → 덮어쓰기) 보관한 파일은 그대로
+            for (int i = 0; i < 3; i++) repo.Save(SaveMapper.ToSave(Sample(i, 1), DateTime.UtcNow));
+            Assert.AreEqual(future, File.ReadAllText(kept));
+        }
+
+        [Test]
+        public void StartWithCorruptMain_ContinuesFromBackupAndKeepsMainAside()
+        {
+            repo.Save(SaveMapper.ToSave(Sample(100, 5), DateTime.UtcNow));
+            repo.Save(SaveMapper.ToSave(Sample(200, 6), DateTime.UtcNow));
+            string corrupt = File.ReadAllText(repo.MainPath).Replace("\"level\": 6", "\"level\": 99");
+            File.WriteAllText(repo.MainPath, corrupt);
+
+            var r = repo.LoadForStart(DateTime.UtcNow);
+            Assert.AreEqual(SaveSource.Backup, r.Source);
+            Assert.AreEqual(5, r.Data.Character.Level);
+            Assert.IsNotNull(r.KeptUnreadableIn);
+            Assert.AreEqual(corrupt, File.ReadAllText(Path.Combine(r.KeptUnreadableIn, "save.json")));
+            Assert.IsFalse(File.Exists(repo.MainPath));
+            Assert.IsTrue(File.Exists(repo.BackupPath));   // 읽은 백업은 제자리에 둔다
+        }
+
+        [Test]
+        public void StartWithReadableSave_MovesNothing()
+        {
+            repo.Save(SaveMapper.ToSave(Sample(100, 5), DateTime.UtcNow));
+            repo.Save(SaveMapper.ToSave(Sample(200, 6), DateTime.UtcNow));
+            // 읽을 수 있는 save.tmp도 그대로 둔다
+            File.WriteAllText(repo.TempPath, LocalJsonSaveRepository.Serialize(SaveMapper.ToSave(Sample(300, 7), DateTime.UtcNow)));
+            var r = repo.LoadForStart(DateTime.UtcNow);
+            Assert.AreEqual(SaveSource.Main, r.Source);
+            Assert.AreEqual(6, r.Data.Character.Level);
+            Assert.IsNull(r.KeptUnreadableIn);
+            Assert.AreEqual(0, r.KeptFiles.Count);
+            Assert.IsTrue(File.Exists(repo.TempPath));
+            Assert.IsFalse(Directory.Exists(Path.Combine(dir, LocalJsonSaveRepository.UnreadableFolderName)));
+        }
+
+        [Test]
+        public void KeepingTwiceInTheSameSecond_UsesSeparateFolders()
+        {
+            var t = new DateTime(2026, 12, 16, 9, 0, 0, DateTimeKind.Utc);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(repo.MainPath, "not json");
+            string a = repo.LoadForStart(t).KeptUnreadableIn;
+            File.WriteAllText(repo.MainPath, "still not json");
+            string b = repo.LoadForStart(t).KeptUnreadableIn;
+            Assert.AreEqual(Path.Combine(dir, LocalJsonSaveRepository.UnreadableFolderName, "20261216-090000"), a);
+            Assert.AreEqual(a + "-2", b);
+            Assert.AreEqual("not json", File.ReadAllText(Path.Combine(a, "save.json")));
+            Assert.AreEqual("still not json", File.ReadAllText(Path.Combine(b, "save.json")));
+        }
+
+        [Test]
+        public void StartWithNewerMainAndBackup_KeepsBothAndNewGameSavesNeverTouchThem()
+        {
+            var d = SaveMapper.ToSave(Sample(100, 5), DateTime.UtcNow);
+            d.SaveVersion = SaveData.CurrentVersion + 1;
+            Directory.CreateDirectory(dir);
+            string main = LocalJsonSaveRepository.Serialize(d);
+            d.Character.Level = 4;
+            string bak = LocalJsonSaveRepository.Serialize(d);
+            File.WriteAllText(repo.MainPath, main);
+            File.WriteAllText(repo.BackupPath, bak);
+
+            var r = repo.LoadForStart(DateTime.UtcNow);
+            Assert.IsNull(r.Data);
+            CollectionAssert.AreEquivalent(new[] { "save.json", "save.bak" }, r.KeptFiles);
+            Assert.IsFalse(File.Exists(repo.MainPath));
+            Assert.IsFalse(File.Exists(repo.BackupPath));
+
+            // 새 게임 저장이 save.json → save.bak 회전을 여러 번 해도 보관본은 그대로
+            for (int i = 0; i < 3; i++) repo.Save(SaveMapper.ToSave(Sample(i, 1), DateTime.UtcNow));
+            Assert.AreEqual(main, File.ReadAllText(Path.Combine(r.KeptUnreadableIn, "save.json")));
+            Assert.AreEqual(bak, File.ReadAllText(Path.Combine(r.KeptUnreadableIn, "save.bak")));
+        }
+
+        [Test]
+        public void StartWhenKeepingFails_ThrowsAndTouchesNothing()
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(repo.MainPath, "not json");
+            // 보관 폴더 자리에 파일이 있어 폴더를 만들 수 없는 상황
+            File.WriteAllText(Path.Combine(dir, LocalJsonSaveRepository.UnreadableFolderName), "x");
+
+            Assert.Catch<IOException>(() => repo.LoadForStart(DateTime.UtcNow));
+            Assert.AreEqual("not json", File.ReadAllText(repo.MainPath));
+        }
+
+        [Test]
+        public void StartWithTruncatedTemp_ContinuesFromMainAndKeepsOnlyTemp()
+        {
+            repo.Save(SaveMapper.ToSave(Sample(100, 5), DateTime.UtcNow));
+            repo.Save(SaveMapper.ToSave(Sample(200, 6), DateTime.UtcNow));
+            string mainBefore = File.ReadAllText(repo.MainPath);
+            File.WriteAllText(repo.TempPath, "{\"format\": 1, \"checks");   // 쓰다 만 임시 파일
+
+            var r = repo.LoadForStart(DateTime.UtcNow);
+            Assert.AreEqual(SaveSource.Main, r.Source);
+            Assert.AreEqual(6, r.Data.Character.Level);
+            CollectionAssert.AreEqual(new[] { "save.tmp" }, r.KeptFiles);
+            Assert.AreEqual(mainBefore, File.ReadAllText(repo.MainPath));
+            Assert.IsTrue(File.Exists(repo.BackupPath));
+        }
+
+        [Test]
+        public void StartWhenOnlyTempCannotBeKept_StillStarts()
+        {
+            repo.Save(SaveMapper.ToSave(Sample(100, 5), DateTime.UtcNow));
+            File.WriteAllText(repo.TempPath, "{");
+            File.WriteAllText(Path.Combine(dir, LocalJsonSaveRepository.UnreadableFolderName), "x");
+
+            var r = repo.LoadForStart(DateTime.UtcNow);
+            Assert.AreEqual(SaveSource.Main, r.Source);
+            Assert.IsNull(r.KeptUnreadableIn);
+            Assert.AreEqual(0, r.KeptFiles.Count);
+        }
     }
 }

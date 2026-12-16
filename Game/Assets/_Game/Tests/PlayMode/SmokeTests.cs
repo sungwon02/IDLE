@@ -60,5 +60,30 @@ namespace IdleGame.Tests
             Assert.IsNotNull(loaded.Data);
             Assert.AreEqual(s.LevelOf(StatId.Atk), loaded.Data.WonStats["atk"]);
         }
+
+        /// <summary>D76: 실제 시작 경로(GameRoot)가 읽지 못한 저장을 보관한 뒤 새 게임을 저장하는지.</summary>
+        [UnityTest]
+        public IEnumerator MainScene_UnreadableSave_IsKeptAndNewGameSaved()
+        {
+            Directory.CreateDirectory(dir);
+            var future = new SaveData { SaveVersion = SaveData.CurrentVersion + 1 };
+            string text = IdleGame.Infrastructure.LocalJsonSaveRepository.Serialize(future);
+            File.WriteAllText(Path.Combine(dir, "save.json"), text);
+
+            SceneManager.LoadScene("Main");
+            yield return null;
+            yield return null;
+
+            var root = Object.FindFirstObjectByType<GameRoot>();
+            Assert.IsNotNull(root, "GameRoot 없음");
+            Assert.IsNotNull(root.Session, "게임 시작 실패");
+            Assert.AreEqual(1, root.Session.Player.CurrentStage, "새 게임이 아님");
+            string keptRoot = Path.Combine(dir, IdleGame.Infrastructure.LocalJsonSaveRepository.UnreadableFolderName);
+            var folders = Directory.GetDirectories(keptRoot);
+            Assert.AreEqual(1, folders.Length);
+            Assert.AreEqual(text, File.ReadAllText(Path.Combine(folders[0], "save.json")));
+            Assert.IsTrue(File.Exists(Path.Combine(dir, "save.json")), "새 게임 저장 없음");
+            Assert.AreNotEqual(text, File.ReadAllText(Path.Combine(dir, "save.json")));
+        }
     }
 }

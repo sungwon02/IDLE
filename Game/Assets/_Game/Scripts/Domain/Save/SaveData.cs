@@ -68,6 +68,10 @@ namespace IdleGame.Domain
         public SaveSource Source;
         /// <summary>읽지 못한 파일과 이유.</summary>
         public List<string> Problems = new List<string>();
+        /// <summary>있는데 읽지 못한 저장 파일을 옮겨 보관한 폴더 (D76). 옮긴 파일이 없으면 null.</summary>
+        public string KeptUnreadableIn;
+        /// <summary>보관한 파일 이름 (save.json·save.tmp·save.bak 중).</summary>
+        public List<string> KeptFiles = new List<string>();
     }
 
     /// <summary>저장소. 지금은 기기 안 파일, 나중에 서버 (02_tech_design §3.3).</summary>
