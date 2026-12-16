@@ -323,23 +323,42 @@ namespace IdleGame.Presentation
         float left;
         float total;
 
+        readonly RectTransform box;
+        readonly Image plate;
+        readonly Outline outline;
+        readonly float maxWidth;
+
+        /// <summary>금테 명판(plate) 위에 글씨를 띄운다 (UI v1). 명판 폭은 글씨에 맞춘다.</summary>
         public Banner(RectTransform parent, float y)
         {
-            text = Ui.Label(parent, "Banner", 16, Color.white, TextAnchor.MiddleCenter, bold: true);
-            text.rectTransform.anchorMin = new Vector2(0, 1);
-            text.rectTransform.anchorMax = new Vector2(1, 1);
-            text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            text.rectTransform.anchoredPosition = new Vector2(0, -Mathf.Round(y));
-            text.rectTransform.sizeDelta = new Vector2(0, 40);
-            text.gameObject.SetActive(false);
+            box = Ui.Rect(parent, "Banner");
+            box.anchorMin = box.anchorMax = new Vector2(0.5f, 1f);
+            box.pivot = new Vector2(0.5f, 0.5f);
+            box.anchoredPosition = new Vector2(0, -Mathf.Round(y));
+            maxWidth = Mathf.Max(120, parent.sizeDelta.x - 12);
+            plate = UiSkin.Frame(box, "Plate", "plate");
+            Ui.Stretch(plate.rectTransform);
+            text = Ui.Label(box, "Text", 15, Color.white, TextAnchor.MiddleCenter, bold: true, shadow: false);
+            Ui.Stretch(text.rectTransform, 12, 0, 12, 1);
+            outline = text.gameObject.AddComponent<Outline>();
+            outline.effectDistance = new Vector2(1, -1);
+            box.gameObject.SetActive(false);
         }
 
         public void Show(string message, Color color, float seconds = 1.6f)
         {
             text.text = message;
             text.color = color;
+            int lines = 1;
+            foreach (char ch in message)
+            {
+                if (ch == '\n') lines++;
+            }
+            float w = Mathf.Min(maxWidth, Mathf.Ceil(text.preferredWidth) + 32);
+            box.sizeDelta = new Vector2(Mathf.Round(w), lines > 1 ? 44 : 28);
             left = total = seconds;
-            text.gameObject.SetActive(true);
+            SetAlpha(1f);
+            box.gameObject.SetActive(true);
         }
 
         public void Tick(float dt)
@@ -348,12 +367,19 @@ namespace IdleGame.Presentation
             left -= dt;
             if (left <= 0)
             {
-                text.gameObject.SetActive(false);
+                box.gameObject.SetActive(false);
                 return;
             }
+            SetAlpha(Mathf.Clamp01(left / Mathf.Min(0.4f, total)));
+        }
+
+        void SetAlpha(float a)
+        {
             var c = text.color;
-            c.a = Mathf.Clamp01(left / Mathf.Min(0.4f, total));
+            c.a = a;
             text.color = c;
+            plate.color = new Color(1, 1, 1, a);
+            outline.effectColor = new Color(0, 0, 0, 0.75f * a);
         }
     }
 }

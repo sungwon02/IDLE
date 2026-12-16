@@ -60,7 +60,10 @@ namespace IdleGame.Presentation
             chapters = JsonUtility.FromJson<ChapterFile>(text.text).chapters;
         }
 
-        public ChapterDef Get(int chapter) => chapters[(Math.Max(1, chapter) - 1) % chapters.Length];
+        public ChapterDef Get(int chapter) => chapters[Index(chapter) - 1];
+
+        /// <summary>그림·데이터에 쓰는 챕터 번호 (1~10, 11부터는 1~10을 다시 씀).</summary>
+        public int Index(int chapter) => (Math.Max(1, chapter) - 1) % chapters.Length + 1;
 
         public static Vector2Int BoundsOf(string species) => Bounds.TryGetValue(species, out var b) ? b : new Vector2Int(24, 48);
 

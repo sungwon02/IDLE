@@ -26,6 +26,7 @@ namespace IdleGame.EditorTools
             ("Art/monsters", "Assets/_Game/Resources/Art/Monsters", new[] { "*_anim_sheet.png", "monsters_anim.json" }),
             ("Art/bosses", "Assets/_Game/Resources/Art/Bosses", new[] { "*_anim_sheet.png", "bosses_anim.json" }),
             ("Art/ui", "Assets/_Game/Resources/Art/UI", new[] { "*.png", "ui_atlas.json" }),   // UI 키트 (Tools/pixel/ui_v1.py)
+            ("Art/backgrounds", "Assets/_Game/Resources/Art/Backgrounds", new[] { "*.png", "backgrounds.json" }),   // 전투 배경 (bg_v1.py)
         };
 
         [MenuItem("IdleGame/Setup Project")]
@@ -46,6 +47,11 @@ namespace IdleGame.EditorTools
             foreach (var (from, to, patterns) in ArtCopies)
             {
                 string src = Path.Combine(repoRoot, from);
+                if (!Directory.Exists(src))
+                {
+                    Debug.LogWarning("[ProjectSetup] 그림 폴더 없음 (건너뜀): " + from);
+                    continue;
+                }
                 string dst = Path.GetFullPath(Path.Combine(Application.dataPath, "..", to));
                 Directory.CreateDirectory(dst);
                 foreach (string pattern in patterns)

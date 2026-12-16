@@ -56,11 +56,7 @@ namespace IdleGame.Presentation
         readonly Banner banner;
         readonly System.Random visualRandom = new System.Random();
 
-        SpriteRenderer sky;
-        SpriteRenderer ground;
-        Texture2D skyTex;
-        Texture2D groundTex;
-        int shownChapter = -1;
+        readonly BattleBackground background;
         float scroll;
 
         readonly Unit hero;
@@ -79,12 +75,7 @@ namespace IdleGame.Presentation
             root = new GameObject("Battle").transform;
             root.SetParent(parent, false);
 
-            sky = new GameObject("Sky").AddComponent<SpriteRenderer>();
-            sky.transform.SetParent(root, false);
-            sky.sortingOrder = -20;
-            ground = new GameObject("Ground").AddComponent<SpriteRenderer>();
-            ground.transform.SetParent(root, false);
-            ground.sortingOrder = -10;
+            background = new BattleBackground(root, layout, chapters);
 
             hero = new Unit("Hero", root, 10) { X = HeroX, Y = layout.GroundY };
             hero.Anim.SetSheet(ArtLibrary.Hero());
@@ -107,9 +98,8 @@ namespace IdleGame.Presentation
 
         public void Destroy()
         {
+            background.Destroy();
             Object.Destroy(root.gameObject);
-            if (skyTex != null) Object.Destroy(skyTex);
-            if (groundTex != null) Object.Destroy(groundTex);
         }
 
         // ------------------------------------------------------------ 이벤트
@@ -142,7 +132,7 @@ namespace IdleGame.Presentation
                     StartDying();
                     break;
                 case GameEventType.LevelUp:
-                    floats.Spawn("레벨 업! Lv." + e.Int, HeroHead + new Vector2(0, 16), new Color32(120, 230, 255, 255), 12, life: 1.4f);
+                    floats.Spawn("레벨 업! Lv." + e.Int, HeroHead + new Vector2(0, 16), new Color32(120, 230, 255, 255), 15, life: 1.6f, rise: 28f);
                     break;
                 case GameEventType.HeroDied:
                     hero.Anim.Play("death", 1f, true);
@@ -182,7 +172,7 @@ namespace IdleGame.Presentation
                 scroll += speed * dt;
                 if (dying.Go.activeSelf) dying.X -= speed * dt;
             }
-            ground.transform.localPosition = ScreenLayout.ToWorld(-Mathf.Repeat(scroll, 32f), layout.BattleBottom);
+            background.Place(scroll);
 
             TickHero(b, dt);
             TickEnemy(b, dt);
@@ -298,28 +288,12 @@ namespace IdleGame.Presentation
 
         float Jitter() => visualRandom.Next(-6, 7);
 
-        // ------------------------------------------------------------ 배경 (임시: 하늘과 땅)
+        // ------------------------------------------------------------ 배경 (챕터 그림 3겹, 없으면 임시 땅 — BattleBackground)
 
         void RefreshBackground(bool force)
         {
             int chapter = StageMath.Chapter(session.Config, session.Player.CurrentStage);
-            if (!force && chapter == shownChapter) return;
-            shownChapter = chapter;
-            var ch = chapters.Get(chapter);
-
-            if (skyTex != null) Object.Destroy(skyTex);
-            if (groundTex != null) Object.Destroy(groundTex);
-
-            int skyHeight = Mathf.CeilToInt(layout.Height - layout.GroundY) + 1;
-            skyTex = PixelTextures.Sky(skyHeight, ChapterArt.Hex(ch.skyTop), ChapterArt.Hex(ch.skyBottom));
-            sky.sprite = Sprite.Create(skyTex, new Rect(0, 0, 1, skyHeight), Vector2.zero, ScreenLayout.Ppu, 0, SpriteMeshType.FullRect);
-            sky.transform.localPosition = ScreenLayout.ToWorld(0, layout.GroundY);
-            sky.transform.localScale = new Vector3(Mathf.Ceil(layout.Width) + 2, 1, 1);
-
-            int w = Mathf.CeilToInt(layout.Width) + 64;
-            int h = (int)ScreenLayout.GroundHeight;
-            groundTex = PixelTextures.Ground(w, h, ChapterArt.Hex(ch.grass), ChapterArt.Hex(ch.ground), ChapterArt.Hex(ch.groundAlt));
-            ground.sprite = Sprite.Create(groundTex, new Rect(0, 0, w, h), Vector2.zero, ScreenLayout.Ppu, 0, SpriteMeshType.FullRect);
+            background.Show(chapter);
         }
     }
 }

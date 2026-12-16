@@ -20,21 +20,20 @@ namespace IdleGame.Presentation
 
         public DevPanel(GameSession session, RectTransform battleArea, float width, Action resetProgress)
         {
-            var open = Ui.Button(battleArea, "DevButton", "테스트", null, 10);
+            var open = UiSkin.Button(battleArea, "DevButton", "btn_gray", "테스트", null, 9);
             Ui.TopLeft(open.Image.rectTransform, 6, 60, 44, 18);   // 왼쪽 "자동 보스" 칸 아래 (UI v1)
-            open.Image.color = new Color32(60, 60, 70, 200);
 
-            window = Ui.Box(battleArea, "DevWindow", new Color32(15, 17, 24, 235), raycast: true).rectTransform;
+            window = UiSkin.Frame(battleArea, "DevWindow", "panel", raycast: true).rectTransform;
             float w = Mathf.Min(260, width - 20);
-            Ui.TopLeft(window, (width - w) / 2, 50, w, 172);
+            Ui.TopLeft(window, (width - w) / 2, 50, w, 180);
             var title = Ui.Label(window, "Title", 12, Ui.Text, TextAnchor.MiddleCenter, bold: true);
-            Ui.TopLeft(title.rectTransform, 0, 4, w, 20);
+            Ui.TopLeft(title.rectTransform, 0, 8, w, 18);
             title.text = "테스트 메뉴 (출시 전 제거)";
 
-            float bw = w - 20;
-            Add(window, "원 ×1,000", 28, bw, () => session.DevAddWon(Math.Max(1e6, session.Player.Wallet.Won.Value * 999)));
-            Add(window, "원 최대로 (9,999극)", 62, bw, () => session.DevAddWon(Won.Cap));
-            var reset = Add(window, "처음부터 다시 (저장 삭제)", 96, bw, () =>
+            float bw = w - 24;
+            Add(window, "btn_blue", "원 ×1,000", 32, bw, () => session.DevAddWon(Math.Max(1e6, session.Player.Wallet.Won.Value * 999)));
+            Add(window, "btn_blue", "원 최대로 (9,999극)", 66, bw, () => session.DevAddWon(Won.Cap));
+            var reset = Add(window, "btn_red", "처음부터 다시 (저장 삭제)", 100, bw, () =>
             {
                 if (Time.unscaledTime < resetArmedUntil)
                 {
@@ -44,17 +43,16 @@ namespace IdleGame.Presentation
                 resetArmedUntil = Time.unscaledTime + 3f;
             });
             resetLabel = reset.Label;
-            reset.Image.color = new Color32(170, 60, 60, 255);
-            Add(window, "닫기", 130, bw, () => window.gameObject.SetActive(false)).Image.color = Ui.ButtonOff;
+            Add(window, "btn_gray", "닫기", 134, bw, () => window.gameObject.SetActive(false));
 
             open.Button.onClick.AddListener(() => window.gameObject.SetActive(!window.gameObject.activeSelf));
             window.gameObject.SetActive(false);
         }
 
-        static Ui.ButtonParts Add(RectTransform parent, string label, float y, float w, UnityEngine.Events.UnityAction onClick)
+        static Ui.ButtonParts Add(RectTransform parent, string style, string label, float y, float w, UnityEngine.Events.UnityAction onClick)
         {
-            var b = Ui.Button(parent, label, label, onClick, 12);
-            Ui.TopLeft(b.Image.rectTransform, 10, y, w, 28);
+            var b = UiSkin.Button(parent, label, style, label, onClick, 12);
+            Ui.TopLeft(b.Image.rectTransform, 12, y, w, 30);
             return b;
         }
 

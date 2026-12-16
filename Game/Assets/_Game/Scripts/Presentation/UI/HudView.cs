@@ -117,6 +117,7 @@ namespace IdleGame.Presentation
         readonly Text bossHpText;
         readonly Ui.ButtonParts bossButton;
         readonly Image bossButtonIcon;
+        readonly Image bossBadge;
         readonly Image autoSlot;
         readonly Image autoIcon;
         readonly Text autoLabel;
@@ -176,6 +177,13 @@ namespace IdleGame.Presentation
             brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 1f);
             brt.pivot = new Vector2(0.5f, 1f);
             brt.anchoredPosition = new Vector2(0, -3);
+            // 도전할 수 있을 때 깜박이는 "!" 표시 (눌러 볼 일이 있다는 신호)
+            bossBadge = UiSkin.Icon(bossButton.Image.rectTransform, "Badge", "badge");
+            var bb = bossBadge.rectTransform;
+            bb.anchorMin = bb.anchorMax = new Vector2(1f, 1f);
+            bb.pivot = new Vector2(0.5f, 0.5f);
+            bb.anchoredPosition = new Vector2(-3, -3);
+            bossBadge.enabled = false;
 
             // 머리 위 체력 막대
             heroHp = new Bar(worldLayer, "HeroHp", new Color32(96, 224, 112, 255));
@@ -242,6 +250,7 @@ namespace IdleGame.Presentation
             bossButton.Button.interactable = canBoss;
             UiSkin.SetFrame(bossButton.Image, canBoss ? "btn_red" : "btn_gray");
             bossButtonIcon.color = canBoss ? Color.white : new Color(0.55f, 0.55f, 0.6f, 1f);
+            bossBadge.enabled = canBoss && ((int)(Time.unscaledTime * 2.5f) % 2 == 0);
             Ui.SetText(bossButton.Label, b.BossRequested ? "예정" : "도전");
             Ui.SetText(heroHpText, KoreanNumberFormatter.Format(System.Math.Ceiling(b.HeroHp)));
         }
