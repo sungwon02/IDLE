@@ -17,6 +17,7 @@
 ## 기본 사실
 - Unity 6.3 LTS (6000.3.29f1), **iOS 먼저** (사용자 아이폰으로 테스트, Android는 같은 코드로 나중에 추가 가능 — Android 설정은 지우지 않음), 세로 화면, 1인 개발
 - 프로젝트 루트: `/Users/luca/Projects/IDLE`. **경로·파일 이름은 영문만** (한글 경로에서는 Unity Android 빌드가 거부됨). **iCloud가 동기화하는 바탕화면·문서 폴더로 옮기지 않는다** (D53 — 바탕화면에서 iCloud가 Unity 캐시를 망가뜨려 빌드가 멈춘 적 있음)
+- Windows PC에서도 개발 (D75): 루트 `C:\Users\kimsw\Projects\IDLE` (OneDrive가 동기화하는 바탕 화면·문서 폴더 금지). `unity` 명령은 단독 CLI 패키지의 실행 별칭. Xcode가 없어 iOS 빌드·아이폰 설치는 이 PC에서 불가 (Q42). 작업 전에 지금 어느 컴퓨터인지 확인한다. Windows 설치·실행 방법은 `Docs/02_tech_design.md` §1·§3.7
 - Unity 프로젝트는 `Game/` (Universal 2D 템플릿). 문서는 `Docs/`, 아트 원본은 `Art/`, 보조 스크립트는 `Tools/` (그림 생성은 `Tools/pixel/`, 밸런스 시뮬레이터는 `Tools/balance/`)
 - iOS 빌드: `unity build Game --target iOS --execute-method IdleGame.EditorTools.BuildCommands.BuildIOSSimulator(또는 BuildIOSDevice) -o <절대 경로>` → 생긴 `Unity-iPhone.xcodeproj`(스킴 `Unity-iPhone`)를 Xcode로 빌드. 시뮬레이터 실행 확인은 iOS 시뮬레이터 도구로 (`Docs/02_tech_design.md` §3.7)
 - 코드 구조 (MVP 1단계, `Docs/02_tech_design.md` §2): 규칙은 `Scripts/Domain`(Unity 비의존, `GameSession`이 입구), 화면은 `Scripts/Presentation`(`GameRoot`가 화면을 코드로 만듦). 밸런스 수치는 `Game/Assets/_Game/Resources/Balance/balance.json` (📝 바꿀 수 있는 기본값, D73). 그림을 바꾸거나 씬을 다시 만들 때: `unity run <절대 경로>/Game -- -executeMethod IdleGame.EditorTools.ProjectSetup.Run`. 테스트: `unity test <절대 경로>/Game --mode EditMode|PlayMode -o <절대 경로>`

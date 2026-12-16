@@ -16,6 +16,7 @@
 | Android API | (Android를 추가할 때) 최소·대상 API는 Unity 6.3 지원 범위와 출시 시점의 Google Play 요구에 맞춰 정함 | 📝 |
 | 버전 관리 | Git + **GitHub 비공개 저장소 [`sungwon02/IDLE`](https://github.com/sungwon02/IDLE)** (사용자 개인 계정). `.gitignore`로 Unity 캐시·빌드 결과 제외. 기능 작업은 브랜치에서. Git LFS는 아직 안 씀 (큰 파일이 생기면 검토). 이 저장소는 저장소 설정(`.git/config`)에 개인 계정 자격 증명이 고정돼 있어, GitHub CLI 기본 계정이 회사 계정이어도 개인 계정으로 올라감 | ✅ D46 |
 | 저장 위치 | `/Users/luca/Projects/IDLE` — iCloud 동기화 밖. 바탕화면(iCloud)에 두었을 때 iCloud가 Unity 캐시를 망가뜨려 빌드가 멈췄음 (R18). 동기화 제외 설정(`com.apple.fileprovider.ignore#P`)은 쓰지 않는다 | ✅ D53 |
+| Windows 개발 환경 | Windows 11 PC, 저장 위치 `C:\Users\kimsw\Projects\IDLE` (바탕 화면·문서 폴더는 OneDrive 동기화 + 한글 이름이라 쓰지 않음). Unity Hub 4.0.3 (MSIX), Unity CLI 1.3.0 (winget id `Unity.CLI`, MSIX — `unity` 명령은 실행 별칭 `%LOCALAPPDATA%\Microsoft\WindowsApps\unity.exe`), 에디터 6000.3.29f1 (모듈 없음, `C:\Program Files\Unity\Hub\Editor\6000.3.29f1`). Unity 계정 로그인 + Personal 라이선스 (사용자가 직접). Git은 Git Credential Manager를 쓰고, 원격 주소에 사용자 이름을 넣어(`https://sungwon02@github.com/sungwon02/IDLE.git`) 개인 계정으로만 올라가게 함. 커밋 작성자는 이 저장소에만 맥과 같게 설정. GitHub CLI(gh)는 설치하지 않음. **Xcode가 없으므로 iOS 빌드·아이폰 설치는 불가** (Q42) | ✅ D75 (2026-12-16) |
 
 ## 2. 폴더 구조 (루트 ✅ D15 · 내부 구조 ✅ 2026-12-01 MVP 1단계 구현)
 
@@ -193,6 +194,12 @@ Game/Assets/_Game/
   - 빌드 스크립트: `Game/Assets/_Game/Editor/Build/BuildCommands.cs`. 번들 ID는 테스트용 임시값 `com.sungwon02.idle` (정식 값은 Q25)
   - 프로젝트 설정 (그림 복사·가져오기 설정, Main 씬, 세로 고정): `unity run <절대 경로>/Game -- -executeMethod IdleGame.EditorTools.ProjectSetup.Run` (`-quit`는 CLI가 붙이므로 넘기지 않는다). `IDLE/Art/`의 그림을 바꾼 뒤에도 이것을 다시 돌린다
   - 테스트: `unity test <절대 경로>/Game --mode EditMode -o <결과 xml 절대 경로>` (Core·Domain·저장), `--mode PlayMode` (Main 씬을 띄워 몇 초 전투 → 원 획득·강화·저장 확인, 오류 로그가 나오면 실패)
+  - Windows에서 (D75, 2026-12-16 확인):
+    - 처음 설정: Unity Hub(MSIX)를 설치해 로그인·Personal 라이선스 → 단독 CLI(`Unity.CLI`) 설치 → `unity install 6000.3.29f1 -c 96d2fe17529c` (약 4.2GB, 모듈 없음) → `%LOCALAPPDATA%\Unity\Caches` 폴더 만들기. 설치 상태는 `unity preflight`로 확인 (00 교훈 2026-12-16)
+    - 테스트: `unity test C:\Users\kimsw\Projects\IDLE\Game --mode EditMode -o <결과 xml 절대 경로>` (첫 실행은 가져오기 포함 약 10분). 2026-12-16 EditMode 74개·PlayMode 1개 통과
+    - 에디터 열기: `unity open C:\Users\kimsw\Projects\IDLE\Game`. 처음에는 빈 씬이 열리므로 Project 창에서 `Assets/_Game/Scenes/Main`을 연 뒤 ▶. 한글은 Windows에서도 정상 표시됨 (사용자 확인)
+    - Python 도구는 `python3` 대신 `python -I ...`로 실행한다
+    - 처음 열 때 Unity가 `ProjectSettings/EditorBuildSettings.asset`·`ShaderGraphSettings.asset`의 줄바꿈만 바꾸고, 코드 편집기용 `Game/Game.slnx`·`Game/.vsconfig`를 만든다 (내용 변경 없음, 커밋하지 않음)
 - MVP 1단계 확인 기록 (2026-12-01, iPhone 17 시뮬레이터 iOS 27.2, 논리 402×874·배율 3·안전 영역 위 62·아래 34): 실행 → 자동 전투(이동·공격·피해 숫자·처치 보상) → 원 강화·SP 사용이 피해량에 바로 반영 → 보스 실패 시 자동 사냥·"보스 도전" 버튼 → 보스 처치 시 "클리어! 루비 +20"·다음 스테이지 → 테스트 메뉴로 원 상한 "9,999극 원 (최대)" 표시 → 강제 종료 뒤 다시 실행해도 진행 유지 → 홈 버튼(백그라운드)으로 저장. **이어서 사용자 아이폰(iPhone 17)에 설치해 사용자가 직접 확인, 문제 없음 (D74)**. 기기 저장 위치는 앱의 `Documents/save.json` (`xcrun devicectl device copy from ... --domain-type appDataContainer`로 꺼내 볼 수 있음).
 - 밸런스: `Tools/`에 밸런스 시뮬레이터를 두고, Domain과 같은 공식으로 "스테이지별 도달 시간"을 계산한다.
 
