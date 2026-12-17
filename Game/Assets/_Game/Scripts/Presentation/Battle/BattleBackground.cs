@@ -59,7 +59,10 @@ namespace IdleGame.Presentation
             Place(0);
         }
 
-        /// <summary>이동한 거리(논리 픽셀)에 맞춰 겹마다 다른 속도로 흘린다.</summary>
+        /// <summary>
+        /// 이동한 거리(논리 픽셀)에 맞춰 겹마다 다른 속도로 흘린다. 첫 타일은 한 장 왼쪽에서 시작한다
+        /// (전투 화면이 흔들려 오른쪽으로 1px 밀려도 왼쪽 끝이 비지 않게, 개수는 오른쪽 끝까지 덮을 만큼 넉넉함).
+        /// </summary>
         public void Place(float scroll)
         {
             foreach (var l in layers)
@@ -67,7 +70,7 @@ namespace IdleGame.Presentation
                 float off = Mathf.Repeat(scroll * l.Factor, l.TileWidth);
                 for (int i = 0; i < l.Tiles.Count; i++)
                 {
-                    l.Tiles[i].transform.localPosition = ScreenLayout.ToWorld(i * l.TileWidth - off, l.Y);
+                    l.Tiles[i].transform.localPosition = ScreenLayout.ToWorld((i - 1) * l.TileWidth - off, l.Y);
                 }
             }
         }
@@ -108,9 +111,10 @@ namespace IdleGame.Presentation
             var sprite = Sprite.Create(tex, new Rect(0, 0, 1, skyHeight), Vector2.zero, ScreenLayout.Ppu, 0, SpriteMeshType.FullRect);
             owned.Add(tex);
             owned.Add(sprite);
+            // 양옆으로 2px씩 더 깐다: 전투 화면이 흔들릴 때(치명타 좌우 1px) 가장자리가 비지 않게
             var sky = NewRenderer("Sky", -20, sprite);
-            sky.transform.localPosition = ScreenLayout.ToWorld(0, layout.GroundY);
-            sky.transform.localScale = new Vector3(Mathf.Ceil(layout.Width) + 2, 1, 1);
+            sky.transform.localPosition = ScreenLayout.ToWorld(-2, layout.GroundY);
+            sky.transform.localScale = new Vector3(Mathf.Ceil(layout.Width) + 4, 1, 1);
         }
 
         bool TryBuildArt(int index)

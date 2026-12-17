@@ -1,12 +1,13 @@
 using IdleGame.Core;
 using IdleGame.Domain;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace IdleGame.Presentation
 {
     /// <summary>
-    /// "성장" 탭 내용 (UI v1, 05_ui_design.md): 위에 [원 강화]·[SP 강화] 칩과 강화 횟수 칩(1회·10회·최대),
+    /// "성장" 탭 내용 (UI v1, 05_ui_design.md): 위에 [원 강화]·[SP 강화] 탭 칩과 강화 횟수 분절 버튼(×1·×10·최대),
     /// 아래에 스탯 줄 목록 — 줄마다 아이콘 칸, 이름·레벨, 지금 값 → 다음 값, 비용이 붙은 강화 버튼 (01_game_design §4·§13).
     /// 장비·뽑기·도감 탭은 2단계에서 아래 탭 바에 열린다.
     /// </summary>
@@ -25,15 +26,23 @@ namespace IdleGame.Presentation
             public Text Value;
             public Ui.ButtonParts Button;
             public Image CostIcon;
+            public Image Flash;
+            public float FlashLeft;
+            public bool Known;
+            public bool WasActive;
+            public float LayoutScale;
         }
 
         const float RowHeight = 46;
         const float RowGap = 3;
         const float HeaderHeight = 32;
         const float SpHeaderHeight = 24;
+        const float AmountWidth = 122;
+        const float FlashTime = 0.15f;
+        /// <summary>비용 아이콘 아래 끝 (버튼 아래에서): 버튼 아래 턱(2px) 바로 위.</summary>
+        const float CostIconY = 3;
 
         static readonly Color ChipOnText = new Color32(58, 32, 14, 255);
-        static readonly Color GainColor = new Color32(140, 240, 140, 255);
         static readonly Color CantAfford = new Color32(255, 128, 120, 255);
 
         static readonly StatId[] WonOrder =
@@ -51,7 +60,9 @@ namespace IdleGame.Presentation
         readonly Row[] spRows = new Row[SpOrder.Length];
         readonly Ui.ButtonParts wonTab;
         readonly Ui.ButtonParts spTab;
-        readonly Ui.ButtonParts[] amountButtons = new Ui.ButtonParts[3];
+        readonly Image spBadge;
+        readonly Image[] amountOn = new Image[3];
+        readonly Text[] amountLabels = new Text[3];
         readonly Text spHeader;
 
         Tab tab = Tab.Won;
@@ -62,17 +73,41 @@ namespace IdleGame.Presentation
             this.session = session;
             var panel = Ui.TopLeft(Ui.Rect(parent, "UpgradePanel"), 0, 0, width, height);
 
+            // 목록을 바꾸는 탭 칩 (그림은 24px, 누르는 범위는 머리 줄 32px 전체)
             wonTab = Chip(panel, "WonTab", "원 강화", () => SetTab(Tab.Won));
             Ui.TopLeft(wonTab.Image.rectTransform, 6, 4, 74, 24);
             spTab = Chip(panel, "SpTab", "SP 강화", () => SetTab(Tab.Sp));
             Ui.TopLeft(spTab.Image.rectTransform, 84, 4, 86, 24);
+            // 남은 SP가 있는데 원 강화 탭에 있으면 SP 칩에 "!" (보스 버튼과 같은 자리, 깜박이지 않음 — 깜박임은 지금 할 일인 보스 버튼만)
+            spBadge = UiSkin.Icon(spTab.Image.rectTransform, "Badge", "badge");
+            var sb = spBadge.rectTransform;
+            sb.anchorMin = sb.anchorMax = new Vector2(1f, 1f);
+            sb.pivot = new Vector2(0.5f, 0.5f);
+            sb.anchoredPosition = new Vector2(-3, -3);
+            spBadge.enabled = false;
 
-            string[] labels = { "1회", "10회", "최대" };
+            // 강화 횟수: 한 덩어리 분절 버튼 (탭 칩과 같은 무게로 겹쳐 보이지 않게, 고른 칸만 금색). 누르는 범위는 칸마다 40×32
+            var seg = UiSkin.Frame(panel, "Amount", "pill");
+            Ui.TopRight(seg.rectTransform, 6, 6, AmountWidth, 20);
+            float segLeft = width - 6 - AmountWidth;
+            string[] labels = { "×1", "×10", "최대" };
             for (int i = 0; i < 3; i++)
             {
                 var a = (BuyAmount)i;
-                amountButtons[i] = Chip(panel, "Amount" + i, labels[i], () => amount = a);
-                Ui.TopRight(amountButtons[i].Image.rectTransform, 6 + (2 - i) * 44, 4, 42, 24);
+                amountOn[i] = UiSkin.Frame(seg.rectTransform, "On" + i, "chip_on");
+                Ui.TopLeft(amountOn[i].rectTransform, 2 + 40 * i, 2, 38, 16);
+                amountLabels[i] = Ui.Label(seg.rectTransform, "Label" + i, 10, Ui.SubText, TextAnchor.MiddleCenter, bold: true, shadow: false);
+                Ui.TopLeft(amountLabels[i].rectTransform, 2 + 40 * i, 2, 38, 16);
+                amountLabels[i].text = labels[i];
+                var hit = Ui.Box(panel, "AmountHit" + i, new Color(0, 0, 0, 0), raycast: true);
+                Ui.TopLeft(hit.rectTransform, segLeft + 1 + 40 * i, 0, 40, HeaderHeight);
+                var button = hit.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;
+                button.onClick.AddListener(() =>
+                {
+                    amount = a;
+                    Refresh();
+                });
             }
 
             // 스크롤 목록
@@ -96,7 +131,7 @@ namespace IdleGame.Presentation
             }
 
             spList = Ui.TopLeft(Ui.Rect(content, "SpList"), 0, 0, width, 10);
-            spHeader = Ui.Label(spList, "SpHeader", 11, Ui.Text, TextAnchor.MiddleLeft, bold: true);
+            spHeader = Ui.Label(spList, "SpHeader", 12, Ui.Text, TextAnchor.MiddleLeft, bold: true);
             Ui.TopLeft(spHeader.rectTransform, 12, 2, width - 24, 20);
             for (int i = 0; i < SpOrder.Length; i++)
             {
@@ -108,9 +143,12 @@ namespace IdleGame.Presentation
             SetTab(Tab.Won);
         }
 
-        static Ui.ButtonParts Chip(RectTransform parent, string name, string label, UnityEngine.Events.UnityAction onClick)
+        static Ui.ButtonParts Chip(RectTransform parent, string name, string label, UnityAction onClick)
         {
-            var chip = UiSkin.Button(parent, name, "chip_off", label, onClick, 11);
+            var chip = UiSkin.Button(parent, name, "chip_off", label, onClick, 12);
+            Ui.NoShadow(chip.Label);   // 고르면 금색 칩 위 진한 글씨가 되는데, 그림자가 번져 보인다
+            var hit = Ui.Box(chip.Image.transform, "Hit", new Color(0, 0, 0, 0), raycast: true);
+            Ui.Stretch(hit.rectTransform, 0, -4, 0, -4);
             return chip;
         }
 
@@ -120,8 +158,7 @@ namespace IdleGame.Presentation
             chip.Label.color = on ? ChipOnText : Ui.Text;
         }
 
-        Row MakeRow(RectTransform list, int index, float width, string icon, string costIcon, UnityEngine.Events.UnityAction onBuy,
-            float topOffset = 0)
+        Row MakeRow(RectTransform list, int index, float width, string icon, string costIcon, UnityAction onBuy, float topOffset = 0)
         {
             var bg = UiSkin.Frame(list, "Row" + index, "row");
             var row = new Row { Root = bg.rectTransform };
@@ -137,21 +174,63 @@ namespace IdleGame.Presentation
 
             row.Name = Ui.Label(row.Root, "Name", 12, Ui.Text, bold: true);
             Ui.TopLeft(row.Name.rectTransform, 48, 6, width - 180, 16);
-            row.Value = Ui.Label(row.Root, "Value", 11, Ui.SubText);
-            Ui.TopLeft(row.Value.rectTransform, 48, 24, width - 180, 15);
+            row.Value = Ui.Label(row.Root, "Value", 12, Ui.SubText);
+            Ui.TopLeft(row.Value.rectTransform, 48, 24, width - 180, 16);
 
+            // 강화 버튼: 윗줄 "강화"(굵게), 아랫줄 [비용 아이콘][숫자]를 한 덩어리로 가운데 (LayoutCost)
             row.Button = UiSkin.Button(row.Root, "Buy", "btn_green", "", onBuy, 12, twoLines: true);
             Ui.TopRight(row.Button.Image.rectTransform, 4, 4, 106, RowHeight - 8);
             row.Button.Label.fontSize = 10;
-            row.Button.Sub.alignment = TextAnchor.MiddleCenter;
-            row.Button.Sub.rectTransform.offsetMin = new Vector2(16, row.Button.Sub.rectTransform.offsetMin.y);
+            row.Button.Label.fontStyle = FontStyle.Bold;
             row.Button.Sub.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.6f);
-            row.CostIcon = UiSkin.Icon(row.Button.Image.rectTransform, "CostIcon", costIcon);
+            // 아랫줄 글씨 칸을 1px 올린다 (버튼 아래 3~20px): 숫자와 아이콘의 세로 가운데가 맞게 (게임 화면에서 픽셀을 재서 맞춤)
+            var srt = row.Button.Sub.rectTransform;
+            srt.offsetMin = new Vector2(srt.offsetMin.x, 3);
+            srt.offsetMax = new Vector2(srt.offsetMax.x, 1);
+            row.CostIcon = UiSkin.Icon(row.Button.Content, "CostIcon", costIcon);
             var crt = row.CostIcon.rectTransform;
             crt.anchorMin = crt.anchorMax = Vector2.zero;
             crt.pivot = Vector2.zero;
-            crt.anchoredPosition = new Vector2(6, 5);
+            crt.anchoredPosition = new Vector2(6, CostIconY);
+            // 회색이던 버튼이 누를 수 있게 바뀌는 순간 0.15초 금테 (03 규칙 9: 반투명 번쩍임 대신 단색 테)
+            row.Flash = UiSkin.Frame(row.Button.Image.rectTransform, "Flash", "tab_on");
+            Ui.Stretch(row.Flash.rectTransform);
+            row.Flash.enabled = false;
             return row;
+        }
+
+        /// <summary>버튼 아랫줄: [아이콘 16][2px][숫자]를 한 덩어리로 버튼 가운데에 둔다. 아이콘이 없으면(MAX) 글씨만 가운데.</summary>
+        static void LayoutCost(Row row, bool icon)
+        {
+            var sub = row.Button.Sub;
+            row.CostIcon.enabled = icon;
+            if (!icon)
+            {
+                sub.alignment = TextAnchor.MiddleCenter;
+                Ui.SetLeft(sub.rectTransform, 2);
+                return;
+            }
+            float bw = row.Button.Image.rectTransform.sizeDelta.x;
+            int tw = Mathf.CeilToInt(sub.preferredWidth);
+            float gx = Mathf.Floor((bw - (18 + tw)) / 2);
+            row.CostIcon.rectTransform.anchoredPosition = new Vector2(gx, CostIconY);
+            sub.alignment = TextAnchor.MiddleLeft;
+            Ui.SetLeft(sub.rectTransform, gx + 18);
+            row.LayoutScale = Ui.CanvasScale(sub);
+        }
+
+        /// <summary>비용 글씨가 바뀌었거나, 아이콘이 꺼져 있었거나, 잰 뒤 캔버스 배율이 바뀌었으면 다시 배치한다.</summary>
+        static bool NeedsCostLayout(Row row, bool textChanged)
+        {
+            return textChanged || !row.CostIcon.enabled || row.LayoutScale != Ui.CanvasScale(row.Button.Sub);
+        }
+
+        /// <summary>회색이던 버튼이 누를 수 있게 바뀐 순간을 잡아 금테를 잠깐 켠다 (처음 그릴 때는 빼고).</summary>
+        static void Track(Row row, bool active)
+        {
+            if (active && row.Known && !row.WasActive) row.FlashLeft = FlashTime;
+            row.WasActive = active;
+            row.Known = true;
         }
 
         void SetTab(Tab t)
@@ -183,10 +262,34 @@ namespace IdleGame.Presentation
             int sp = session.Player.SpUnspent;
             string spColor = tab == Tab.Sp ? "#9A3A10" : "#FFD148";
             Ui.SetText(spTab.Label, sp > 0 ? $"SP 강화 <color={spColor}>{sp}</color>" : "SP 강화");
-            for (int i = 0; i < 3; i++) SetChip(amountButtons[i], (int)amount == i);
+            bool badge = sp > 0 && tab == Tab.Won;
+            if (spBadge.enabled != badge) spBadge.enabled = badge;
+            for (int i = 0; i < 3; i++)
+            {
+                bool on = (int)amount == i;
+                if (amountOn[i].enabled != on) amountOn[i].enabled = on;
+                amountLabels[i].color = on ? ChipOnText : Ui.SubText;
+            }
 
             if (tab == Tab.Won) RefreshWon();
             else RefreshSp();
+        }
+
+        /// <summary>매 프레임: 버튼 금테가 켜져 있는 시간.</summary>
+        public void Tick(float dt)
+        {
+            Fade(wonRows, dt);
+            Fade(spRows, dt);
+        }
+
+        static void Fade(Row[] rows, float dt)
+        {
+            foreach (var row in rows)
+            {
+                if (row.FlashLeft > 0) row.FlashLeft -= dt;
+                bool on = row.FlashLeft > 0;
+                if (row.Flash.enabled != on) row.Flash.enabled = on;
+            }
         }
 
         void RefreshWon()
@@ -207,19 +310,20 @@ namespace IdleGame.Presentation
                 {
                     Ui.SetText(row.Value, now);
                     Ui.SetText(row.Button.Label, "최대 레벨");
-                    Ui.SetText(row.Button.Sub, "MAX");
+                    if (Ui.SetText(row.Button.Sub, "MAX") || row.CostIcon.enabled) LayoutCost(row, false);
+                    row.Button.Sub.color = Color.white;
                     row.Button.Button.interactable = false;
-                    UiSkin.SetFrame(row.Button.Image, "btn_gold");
-                    row.CostIcon.enabled = false;
+                    UiSkin.SetStyle(row.Button, "btn_gold");
+                    Track(row, false);
                     continue;
                 }
-                row.CostIcon.enabled = true;
                 Ui.SetText(row.Value, $"{now} → <color=#8CF08C>{FormatStat(id, WonStatMath.Value(def, level + q.Count))}</color>");
                 Ui.SetText(row.Button.Label, q.Count > 1 ? $"강화 ×{q.Count}" : "강화");
-                Ui.SetText(row.Button.Sub, KoreanNumberFormatter.Format(q.Cost));
+                if (NeedsCostLayout(row, Ui.SetText(row.Button.Sub, KoreanNumberFormatter.Format(q.Cost)))) LayoutCost(row, true);
                 row.Button.Sub.color = q.Affordable ? Color.white : CantAfford;
                 row.Button.Button.interactable = q.Affordable;
-                UiSkin.SetFrame(row.Button.Image, q.Affordable ? "btn_green" : "btn_gray");
+                UiSkin.SetStyle(row.Button, q.Affordable ? "btn_green" : "btn_gray");
+                Track(row, q.Affordable);
             }
         }
 
@@ -240,12 +344,14 @@ namespace IdleGame.Presentation
                 string unit = id == SpStatId.CritDmg ? "%p" : "%";
                 Ui.SetText(row.Value,
                     $"+{FormatPercentNumber(points * def.PerPoint)}{unit} → <color=#8CF08C>+{FormatPercentNumber((points + use) * def.PerPoint)}{unit}</color>");
-                Ui.SetText(row.Button.Label, use > 1 ? $"SP ×{use}" : "SP 1");
-                Ui.SetText(row.Button.Sub, "사용");
+                // 원 강화와 같은 규칙: 윗줄 "사용"(×n), 아랫줄 [SP 아이콘][쓸 SP]
+                Ui.SetText(row.Button.Label, use > 1 ? $"사용 ×{use}" : "사용");
+                if (NeedsCostLayout(row, Ui.SetText(row.Button.Sub, use.ToString()))) LayoutCost(row, true);
                 bool can = sp > 0;
                 row.Button.Sub.color = Color.white;
                 row.Button.Button.interactable = can;
-                UiSkin.SetFrame(row.Button.Image, can ? "btn_blue" : "btn_gray");
+                UiSkin.SetStyle(row.Button, can ? "btn_blue" : "btn_gray");
+                Track(row, can);
             }
         }
 

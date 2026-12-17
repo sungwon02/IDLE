@@ -135,6 +135,66 @@
    ]
   },
   {
+   "name": "btn_green_down",
+   "file": "btn_green_down.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "name": "btn_blue_down",
+   "file": "btn_blue_down.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "name": "btn_red_down",
+   "file": "btn_red_down.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "name": "btn_gold_down",
+   "file": "btn_gold_down.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "name": "btn_gray_down",
+   "file": "btn_gray_down.png",
+   "w": 24,
+   "h": 24,
+   "border": [
+    8,
+    7,
+    8,
+    9
+   ]
+  },
+  {
    "name": "chip_on",
    "file": "chip_on.png",
    "w": 16,

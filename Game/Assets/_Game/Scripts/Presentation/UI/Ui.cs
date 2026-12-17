@@ -130,6 +130,8 @@ namespace IdleGame.Presentation
         {
             public Button Button;
             public Image Image;
+            /// <summary>글씨·아이콘을 담는 칸 (버튼 크기와 같음). 눌린 그림(btn_*_down)으로 바뀌는 동안 이 칸만 2px 내린다 (PressShift).</summary>
+            public RectTransform Content;
             public Text Label;
             public Text Sub;
         }
@@ -146,30 +148,75 @@ namespace IdleGame.Presentation
             colors.disabledColor = new Color(0.8f, 0.8f, 0.8f, 1f);
             b.colors = colors;
             if (onClick != null) b.onClick.AddListener(onClick);
-            var parts = new ButtonParts { Button = b, Image = img };
+            var content = Stretch(Rect(img.transform, "Content"));
+            var parts = new ButtonParts { Button = b, Image = img, Content = content };
             if (twoLines)
             {
-                parts.Label = Label(img.transform, "Top", size - 1, Text, TextAnchor.MiddleCenter);
+                parts.Label = Label(content, "Top", size - 1, Text, TextAnchor.MiddleCenter);
                 Stretch(parts.Label.rectTransform, 2, 2, 2, 0);
                 parts.Label.rectTransform.anchorMin = new Vector2(0, 0.5f);
                 parts.Label.rectTransform.offsetMin = new Vector2(2, 0);
-                parts.Sub = Label(img.transform, "Bottom", size, Text, TextAnchor.MiddleCenter, bold: true);
+                parts.Sub = Label(content, "Bottom", size, Text, TextAnchor.MiddleCenter, bold: true);
                 Stretch(parts.Sub.rectTransform, 2, 0, 2, 2);
                 parts.Sub.rectTransform.anchorMax = new Vector2(1, 0.5f);
                 parts.Sub.rectTransform.offsetMax = new Vector2(-2, 0);
             }
             else
             {
-                parts.Label = Label(img.transform, "Label", size, Text, TextAnchor.MiddleCenter, bold: true);
+                parts.Label = Label(content, "Label", size, Text, TextAnchor.MiddleCenter, bold: true);
                 Stretch(parts.Label.rectTransform);
             }
             parts.Label.text = label;
             return parts;
         }
 
-        public static void SetText(Text t, string s)
+        /// <summary>글씨를 바꾼다. 실제로 바뀌었으면 true (바뀔 때만 다시 배치하려고).</summary>
+        public static bool SetText(Text t, string s)
         {
-            if (t != null && t.text != s) t.text = s;
+            if (t == null || t.text == s) return false;
+            t.text = s;
+            return true;
+        }
+
+        /// <summary>
+        /// 전투 화면 위 글씨의 외곽선 (UI v1 다듬기, 05 §2 "글씨 크기와 외곽선"): 그림자 대신 어두운 외곽선 하나로 통일해서
+        /// 뒤 배경 그림이 바뀌어도 읽히게 한다. 글씨는 shadow: false로 만든 뒤 붙인다.
+        /// </summary>
+        public static Outline AddOutline(Text t, float alpha = 0.85f)
+        {
+            var o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0.07f, 0.04f, 0.1f, alpha);
+            o.effectDistance = new Vector2(1, -1);
+            return o;
+        }
+
+        /// <summary>
+        /// 글씨가 그려지는 캔버스 배율. 화면을 만드는 순간에는 CanvasScaler가 아직 배율을 적용하지 않아(1),
+        /// 그때 잰 글씨 폭(preferredWidth)은 실제 배율에서와 1px 안팎 다를 수 있다 → 배율이 바뀌면 다시 잰다.
+        /// </summary>
+        public static float CanvasScale(Graphic g)
+        {
+            var c = g.canvas;
+            return c != null ? c.scaleFactor : 1f;
+        }
+
+        /// <summary>
+        /// 기본 그림자를 끈다 (금색 칩 위 진한 글씨처럼 그림자가 번져 보이는 곳). 외곽선(Outline)은 그대로 둔다
+        /// — Outline도 Shadow를 물려받으므로 정확히 Shadow인 것만 끈다.
+        /// </summary>
+        public static void NoShadow(Text t)
+        {
+            foreach (var s in t.GetComponents<Shadow>())
+            {
+                if (s.GetType() == typeof(Shadow)) s.enabled = false;
+            }
+        }
+
+        /// <summary>한쪽(왼쪽 아래 기준) 가장자리만 바꾼다: 늘어나는 글씨 칸의 왼쪽 여백.</summary>
+        public static void SetLeft(RectTransform rt, float left)
+        {
+            var o = rt.offsetMin;
+            if (!Mathf.Approximately(o.x, left)) rt.offsetMin = new Vector2(left, o.y);
         }
     }
 
@@ -231,12 +278,18 @@ namespace IdleGame.Presentation
         {
             public Text Text;
             public Outline Outline;
+            public Shadow Drop;
             public Vector2 Start;
             public float Age;
             public float Life;
             public float Rise;
             public Color Color;
+            public int Size;
+            public int Pop;
         }
+
+        /// <summary>처음 이 시간 동안은 글씨를 pop만큼 크게 그렸다가 원래 크기로 (늘리지 않고 글씨 크기만 바꿔 또렷함).</summary>
+        const float PopTime = 0.07f;
 
         readonly RectTransform layer;
         readonly List<Item> active = new List<Item>();
@@ -247,7 +300,8 @@ namespace IdleGame.Presentation
             this.layer = layer;
         }
 
-        public void Spawn(string text, Vector2 at, Color color, int size = 11, bool bold = true, float life = 0.8f, float rise = 20f)
+        public void Spawn(string text, Vector2 at, Color color, int size = 11, bool bold = true, float life = 0.8f, float rise = 20f,
+            int pop = 0)
         {
             Item it;
             if (free.Count > 0)
@@ -257,16 +311,19 @@ namespace IdleGame.Presentation
             }
             else
             {
-                // 상용 방치형처럼 굵은 외곽선 숫자 (UI v1): 그림자 대신 어두운 외곽선
+                // 상용 방치형처럼 굵은 외곽선 숫자 (UI v1): 그림자 대신 어두운 외곽선 + 아래로 2px 진한 그림자 (두꺼워 보이게)
                 it = new Item { Text = Ui.Label(layer, "Float", size, color, TextAnchor.LowerCenter, shadow: false) };
                 it.Outline = it.Text.gameObject.AddComponent<Outline>();
                 it.Outline.effectDistance = new Vector2(1, -1);
+                it.Drop = it.Text.gameObject.AddComponent<Shadow>();
+                it.Drop.effectDistance = new Vector2(0, -2);
                 Ui.BottomLeft(it.Text.rectTransform, 0, 0, 200, 24);
                 it.Text.rectTransform.pivot = new Vector2(0.5f, 0);
             }
             it.Text.text = text;
-            it.Text.fontSize = size;
             it.Text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            it.Size = size;
+            it.Pop = pop;
             it.Color = color;
             it.Start = at;
             it.Age = 0;
@@ -309,10 +366,13 @@ namespace IdleGame.Presentation
             float t = it.Age / it.Life;
             float ease = 1f - (1f - t) * (1f - t);
             it.Text.rectTransform.anchoredPosition = new Vector2(Mathf.Round(it.Start.x), Mathf.Round(it.Start.y + it.Rise * ease));
+            int fs = it.Age < PopTime ? it.Size + it.Pop : it.Size;
+            if (it.Text.fontSize != fs) it.Text.fontSize = fs;
             var c = it.Color;
             c.a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
             it.Text.color = c;
             if (it.Outline != null) it.Outline.effectColor = new Color(0.07f, 0.04f, 0.1f, 0.9f * c.a);
+            if (it.Drop != null) it.Drop.effectColor = new Color(0.07f, 0.04f, 0.1f, 0.9f * c.a);
         }
     }
 
@@ -338,7 +398,7 @@ namespace IdleGame.Presentation
             maxWidth = Mathf.Max(120, parent.sizeDelta.x - 12);
             plate = UiSkin.Frame(box, "Plate", "plate");
             Ui.Stretch(plate.rectTransform);
-            text = Ui.Label(box, "Text", 15, Color.white, TextAnchor.MiddleCenter, bold: true, shadow: false);
+            text = Ui.Label(box, "Text", 18, Color.white, TextAnchor.MiddleCenter, bold: true, shadow: false);
             Ui.Stretch(text.rectTransform, 12, 0, 12, 1);
             outline = text.gameObject.AddComponent<Outline>();
             outline.effectDistance = new Vector2(1, -1);
@@ -355,7 +415,7 @@ namespace IdleGame.Presentation
                 if (ch == '\n') lines++;
             }
             float w = Mathf.Min(maxWidth, Mathf.Ceil(text.preferredWidth) + 32);
-            box.sizeDelta = new Vector2(Mathf.Round(w), lines > 1 ? 44 : 28);
+            box.sizeDelta = new Vector2(Mathf.Round(w), lines > 1 ? 48 : 32);
             left = total = seconds;
             SetAlpha(1f);
             box.gameObject.SetActive(true);

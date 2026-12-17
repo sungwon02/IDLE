@@ -363,6 +363,31 @@ def spr_button(ramp):
     return cv
 
 
+def spr_button_down(ramp):
+    """눌린 버튼 (UI v1 다듬기, 2026-12-17): 면이 2px 내려간 모양 — 위 2줄은 비우고 아래 2px 턱이 없다.
+    같은 24×24에 그려서 border만 [8, 7, 8, 9]로 바꾸면 늘린 크기가 원래 버튼과 같다 (코드가 누르는 동안 글씨도 2px 내림)."""
+    cv = Canvas(24, 24)
+    h = 24
+
+    def fn(x, y, d, s):
+        if d == 0:
+            return OUTLINE
+        if d == 1 and "T" in s:
+            return ramp[4]
+        if y <= 7:
+            return ramp[3]
+        if d == 1 and "B" in s:
+            return ramp[1]
+        if d == 1 and "L" in s:
+            return ramp[3]
+        if d == 1 and "R" in s:
+            return ramp[1]
+        return ramp[2]
+
+    paint(cv, rrect(0, 2, 23, h - 1, 3), fn)
+    return cv
+
+
 def spr_chip_on():
     """선택된 칩: 밝은 금 바탕(진한 글씨용), 위·왼쪽 밝은 테, 아래 어두운 테."""
     cv = Canvas(16, 16)
@@ -1104,6 +1129,8 @@ def build():
     S.append(("slot", spr_slot(), [6, 6, 6, 6]))
     for name, ramp in (("btn_green", GREEN), ("btn_blue", BLUE), ("btn_red", RED), ("btn_gold", GOLD), ("btn_gray", GRAY)):
         S.append((name, spr_button(ramp), [8, 9, 8, 7]))
+    for name, ramp in (("btn_green", GREEN), ("btn_blue", BLUE), ("btn_red", RED), ("btn_gold", GOLD), ("btn_gray", GRAY)):
+        S.append((name + "_down", spr_button_down(ramp), [8, 7, 8, 9]))
     S.append(("chip_on", spr_chip_on(), [6, 6, 6, 6]))
     S.append(("chip_off", spr_chip_off(), [6, 6, 6, 6]))
     S.append(("tab_bar", spr_tab_bar(), [6, 6, 6, 6]))
@@ -1132,6 +1159,8 @@ EXPECTED = {
     "panel": (24, 24), "panel_inner": (16, 16), "plate": (32, 20), "pill": (16, 16), "row": (16, 16),
     "slot": (16, 16), "btn_green": (24, 24), "btn_blue": (24, 24), "btn_red": (24, 24), "btn_gold": (24, 24),
     "btn_gray": (24, 24), "chip_on": (16, 16), "chip_off": (16, 16), "tab_bar": (16, 16), "tab_on": (16, 16),
+    "btn_green_down": (24, 24), "btn_blue_down": (24, 24), "btn_red_down": (24, 24), "btn_gold_down": (24, 24),
+    "btn_gray_down": (24, 24),
     "bar_bg": (8, 8), "bar_fill": (8, 6), "dim": (4, 4),
     "ico_coin": (16, 16), "ico_ruby": (16, 16), "ico_sp": (16, 16), "ico_boss": (24, 24), "ico_flag": (16, 16),
     "ico_lock": (12, 12), "ico_gear": (16, 16), "ico_auto": (16, 16), "ico_clock": (12, 12), "badge": (10, 10),

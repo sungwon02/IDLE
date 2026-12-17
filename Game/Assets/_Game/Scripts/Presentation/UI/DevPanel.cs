@@ -20,8 +20,8 @@ namespace IdleGame.Presentation
 
         public DevPanel(GameSession session, RectTransform battleArea, float width, Action resetProgress)
         {
-            var open = UiSkin.Button(battleArea, "DevButton", "btn_gray", "테스트", null, 9);
-            Ui.TopLeft(open.Image.rectTransform, 6, 60, 44, 18);   // 왼쪽 "자동 보스" 칸 아래 (UI v1)
+            var open = UiSkin.Button(battleArea, "DevButton", "btn_gray", "테스트", null, 10);
+            Ui.TopLeft(open.Image.rectTransform, 6, 6, 44, 18);   // 왼쪽 위 (자동 도전 칩은 [도전] 아래로 옮김)
 
             window = UiSkin.Frame(battleArea, "DevWindow", "panel", raycast: true).rectTransform;
             float w = Mathf.Min(260, width - 20);

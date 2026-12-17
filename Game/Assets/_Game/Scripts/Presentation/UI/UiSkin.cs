@@ -116,7 +116,11 @@ namespace IdleGame.Presentation
             if (img.sprite != s) img.sprite = s;
         }
 
-        /// <summary>키트 버튼. style은 btn_green·btn_blue·btn_red·btn_gold·btn_gray 등. 누르면 살짝 어두워진다.</summary>
+        /// <summary>
+        /// 키트 버튼. style은 btn_green·btn_blue·btn_red·btn_gold·btn_gray·chip_on·chip_off 등.
+        /// 눌린 그림(style_down)이 있으면 누르는 동안 그 그림으로 바꾸고 글씨·아이콘도 2px 내린다 (PressShift).
+        /// 없으면(칩) 누르는 동안 살짝 어두워진다.
+        /// </summary>
         public static Ui.ButtonParts Button(Transform parent, string name, string style, string label, UnityAction onClick,
             int size = 12, bool twoLines = false)
         {
@@ -132,7 +136,29 @@ namespace IdleGame.Presentation
             colors.pressedColor = new Color(0.78f, 0.78f, 0.78f, 1f);
             colors.disabledColor = Color.white;
             parts.Button.colors = colors;
+            if (Has(style + "_down"))
+            {
+                parts.Button.transition = Selectable.Transition.SpriteSwap;
+                SetPressed(parts, style);
+                parts.Image.gameObject.AddComponent<PressShift>().Init(parts.Button, parts.Content);
+            }
             return parts;
+        }
+
+        /// <summary>버튼 바탕을 바꾼다 (눌린 그림도 같은 색으로). 눌린 그림이 없는 칩은 바탕만 바꾼다.</summary>
+        public static void SetStyle(Ui.ButtonParts parts, string style)
+        {
+            SetFrame(parts.Image, style);
+            if (parts.Button.transition == Selectable.Transition.SpriteSwap) SetPressed(parts, style);
+        }
+
+        static void SetPressed(Ui.ButtonParts parts, string style)
+        {
+            var s = Get(Has(style + "_down") ? style + "_down" : style);
+            var state = parts.Button.spriteState;
+            if (state.pressedSprite == s) return;
+            state.pressedSprite = s;
+            parts.Button.spriteState = state;
         }
     }
 }

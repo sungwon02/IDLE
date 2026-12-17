@@ -114,17 +114,28 @@ namespace IdleGame.Presentation
                 case GameEventType.EnemySpawned:
                     enemy.X = EngageX(enemy);
                     enemy.Anim.Play("idle");
+                    if (e.Flag) Shake(BossShake);
                     break;
                 case GameEventType.HeroAttacked:
                     enemy.Flash = FlashTime;
                     if (!enemy.Anim.IsPlaying("attack")) enemy.Anim.Play("hit", 1f, true);
-                    floats.Spawn(KoreanNumberFormatter.Format(e.Amount) + (e.Flag ? "!" : ""), EnemyHead + new Vector2(Jitter(), 2),
-                        e.Flag ? new Color32(255, 196, 48, 255) : Color.white, e.Flag ? 17 : 12, rise: e.Flag ? 26f : 20f);
+                    // 피해 숫자 (UI v1 다듬기): 일반 14 · 치명타 20(금색 + "!"), 처음 0.07초는 더 크게, 연속 타격은 좌우를 번갈아
+                    if (e.Flag)
+                    {
+                        floats.Spawn(KoreanNumberFormatter.Format(e.Amount) + "!", EnemyHead + new Vector2(NextSide(ref hitSide), 2),
+                            new Color32(255, 196, 48, 255), 20, life: 0.9f, rise: 34f, pop: 6);
+                        Shake(CritShake);
+                    }
+                    else
+                    {
+                        floats.Spawn(KoreanNumberFormatter.Format(e.Amount), EnemyHead + new Vector2(NextSide(ref hitSide), 2), Color.white, 14,
+                            life: 0.9f, rise: 24f, pop: 4);
+                    }
                     break;
                 case GameEventType.EnemyAttacked:
                     hero.Flash = FlashTime;
-                    floats.Spawn(KoreanNumberFormatter.Format(e.Amount), HeroHead + new Vector2(Jitter() - 10, -6),
-                        new Color32(255, 110, 110, 255), 10, life: 0.6f);
+                    floats.Spawn(KoreanNumberFormatter.Format(e.Amount), HeroHead + new Vector2(NextSide(ref hurtSide) - 10, -6),
+                        new Color32(255, 110, 110, 255), 12, life: 0.7f, pop: 4);
                     break;
                 case GameEventType.EnemyKilled:
                     floats.Spawn("+" + KoreanNumberFormatter.Format(e.Amount) + "원", EnemyHead + new Vector2(0, 30), Ui.WonColor, 10,
@@ -132,7 +143,9 @@ namespace IdleGame.Presentation
                     StartDying();
                     break;
                 case GameEventType.LevelUp:
-                    floats.Spawn("레벨 업! Lv." + e.Int, HeroHead + new Vector2(0, 16), new Color32(120, 230, 255, 255), 15, life: 1.6f, rise: 28f);
+                    // 바로 띄우지 않고 모은다 (FlushLevelUp): 한 프레임에 여러 번 오르면 마지막 레벨만,
+                    // 같은 프레임에 스테이지를 깨면 클리어 배너 둘째 줄로 (떠오르는 글씨가 배너를 덮지 않게)
+                    pendingLevel = Mathf.Max(pendingLevel, e.Int);
                     break;
                 case GameEventType.HeroDied:
                     hero.Anim.Play("death", 1f, true);
@@ -143,7 +156,9 @@ namespace IdleGame.Presentation
                     break;
                 case GameEventType.StageCleared:
                     string reward = e.Amount > 0 ? $"  루비 +{e.Amount:0}" : "";
-                    banner.Show($"{StageMath.Label(session.Config, e.Int)} 클리어!{reward}", new Color32(255, 230, 120, 255), 1.8f);
+                    string levelLine = pendingLevel > 0 ? $"\n<size=12>레벨 업! Lv.{pendingLevel}</size>" : "";
+                    pendingLevel = 0;
+                    banner.Show($"{StageMath.Label(session.Config, e.Int)} 클리어!{reward}{levelLine}", new Color32(255, 230, 120, 255), 1.8f);
                     break;
                 case GameEventType.StageRestarted:
                     enemy.Show(false);
@@ -159,6 +174,8 @@ namespace IdleGame.Presentation
         {
             var b = session.Battle;
             RefreshBackground(false);
+            StepShake();
+            FlushLevelUp();
 
             // 이동: 땅이 흐르고 적이 다가온다 (적이 서 있는 자리까지 정확히 그 시간에 닿는 속도)
             if (b.Phase == BattlePhase.Travel && enemy.Go.activeSelf)
@@ -286,7 +303,49 @@ namespace IdleGame.Presentation
 
         static float EnemyCenterX(Unit u) => u.X + (u.IsBoss ? 4 : 0);
 
-        float Jitter() => visualRandom.Next(-6, 7);
+        /// <summary>연속으로 뜨는 숫자가 겹치지 않게 좌우 8px을 번갈아 쓴다.</summary>
+        static float NextSide(ref int side)
+        {
+            side = -side;
+            return side * 8f;
+        }
+
+        // ------------------------------------------------------------ 흔들림 (치명타·보스 등장): 한 프레임씩 정수 논리 픽셀로 움직였다 돌아온다
+
+        static readonly Vector2Int[] CritShake = { new Vector2Int(1, 0), new Vector2Int(-1, 0), Vector2Int.zero };
+        static readonly Vector2Int[] BossShake = { new Vector2Int(0, -2), new Vector2Int(0, 1), Vector2Int.zero };
+
+        Vector2Int[] shake;
+        int shakeStep;
+        int hitSide = 1;
+        int hurtSide = 1;
+        int pendingLevel;
+
+        /// <summary>
+        /// 이번 프레임 이벤트를 다 받은 뒤(GameRoot가 Handle을 모두 부른 다음 Tick) 레벨 업 글씨를 한 번만 띄운다.
+        /// 같은 프레임에 스테이지를 깼으면 StageCleared가 이미 배너 둘째 줄로 가져갔다.
+        /// </summary>
+        void FlushLevelUp()
+        {
+            if (pendingLevel <= 0) return;
+            floats.Spawn("레벨 업! Lv." + pendingLevel, HeroHead + new Vector2(0, 16), new Color32(120, 230, 255, 255), 18, life: 1.6f,
+                rise: 28f);
+            pendingLevel = 0;
+        }
+
+        void Shake(Vector2Int[] steps)
+        {
+            shake = steps;
+            shakeStep = 0;
+        }
+
+        void StepShake()
+        {
+            if (shake == null) return;
+            var o = shake[shakeStep++];
+            root.localPosition = new Vector3(o.x / (float)ScreenLayout.Ppu, o.y / (float)ScreenLayout.Ppu, 0f);
+            if (shakeStep >= shake.Length) shake = null;
+        }
 
         // ------------------------------------------------------------ 배경 (챕터 그림 3겹, 없으면 임시 땅 — BattleBackground)
 

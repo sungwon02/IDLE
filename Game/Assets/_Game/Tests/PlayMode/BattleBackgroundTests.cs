@@ -59,6 +59,9 @@ namespace IdleGame.Tests
             bg.Show(1);
             Assert.IsTrue(bg.HasArt, "1장 배경 그림을 읽지 못함");
             Assert.AreEqual(layout.GroundY, Y("Sky"), "하늘은 땅선에서 시작");
+            // 전투 화면이 흔들려도(치명타 좌우 1px) 가장자리가 비지 않게 양옆 2px씩 더 깐다
+            Assert.LessOrEqual(X("Sky"), -2f, "하늘 왼쪽 여유");
+            Assert.GreaterOrEqual(X("Sky") + Tile("Sky").localScale.x, layout.Width + 2, "하늘 오른쪽 여유");
             Assert.AreEqual(layout.GroundY, Y("far_0"), "원경 아래 끝 = 땅선");
             Assert.AreEqual(layout.GroundY, Y("mid_0"), "중경 아래 끝 = 땅선");
             Assert.AreEqual(layout.BattleBottom, Y("ground_0"), "땅은 전투 영역 아래 끝부터");
@@ -80,13 +83,14 @@ namespace IdleGame.Tests
                 bg.Place(scroll);
                 foreach (string name in LayerNames)
                 {
-                    Assert.LessOrEqual(X(name + "_0"), 0f, $"{name} 왼쪽 빈틈 (scroll {scroll})");
+                    // 흔들림(좌우 1px)까지 생각해 양옆에 2px 이상 여유가 있어야 한다
+                    Assert.LessOrEqual(X(name + "_0"), -2f, $"{name} 왼쪽 빈틈 (scroll {scroll})");
                     int i = 1;
                     for (; Tile($"{name}_{i}") != null; i++)
                     {
                         Assert.AreEqual(TileWidth, X($"{name}_{i}") - X($"{name}_{i - 1}"), $"{name} {i}번 이음매 (scroll {scroll})");
                     }
-                    Assert.GreaterOrEqual(X($"{name}_{i - 1}") + TileWidth, layout.Width, $"{name} 오른쪽 빈틈 (scroll {scroll})");
+                    Assert.GreaterOrEqual(X($"{name}_{i - 1}") + TileWidth, layout.Width + 2, $"{name} 오른쪽 빈틈 (scroll {scroll})");
                     Assert.AreEqual(X(name + "_0"), Mathf.Round(X(name + "_0")), $"{name} 정수 픽셀 (scroll {scroll})");
                 }
             }

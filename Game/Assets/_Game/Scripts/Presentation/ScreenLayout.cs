@@ -16,8 +16,8 @@ namespace IdleGame.Presentation
         public const float HudHeight = 60;
         public const float BattleHeight = 288;
         public const float GroundHeight = 64;
-        /// <summary>전투 영역 바로 아래 "목표" 줄.</summary>
-        public const float GoalBarHeight = 30;
+        /// <summary>"목표" 줄 (전투 화면 아래쪽 땅 띠 위에 겹침). 줄 그림 28px 안에 12px·10px 두 줄이 위아래 여유를 두고 들어간다.</summary>
+        public const float GoalBarHeight = 32;
         /// <summary>맨 아래 탭 바 (안전 영역 위 부분).</summary>
         public const float TabBarHeight = 52;
 

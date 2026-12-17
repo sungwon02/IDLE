@@ -96,8 +96,8 @@ namespace IdleGame.Presentation
                 if (loaded.KeptUnreadableIn != null && loaded.Source != SaveSource.Main)
                 {
                     pendingNotice = loaded.Data == null
-                        ? "저장을 읽지 못해 새로 시작해요\n<size=11>읽지 못한 파일은 따로 보관했어요</size>"
-                        : "최근 저장을 읽지 못했어요\n<size=11>이전 저장으로 이어갑니다</size>";
+                        ? "저장을 읽지 못해 새로 시작해요\n<size=12>읽지 못한 파일은 따로 보관했어요</size>"
+                        : "최근 저장을 읽지 못했어요\n<size=12>이전 저장으로 이어갑니다</size>";
                 }
 
                 if (loaded.Data == null) SaveNow();
@@ -132,6 +132,7 @@ namespace IdleGame.Presentation
             battle.Tick(dt);
             floats.Tick(dt);
             banner.Tick(dt);
+            panel.Tick(Time.unscaledDeltaTime);
 
             // 막대·위치는 매 프레임, 글씨는 0.1초마다 (매 프레임 문자열을 만들지 않게)
             uiTimer -= Time.unscaledDeltaTime;
@@ -223,11 +224,15 @@ namespace IdleGame.Presentation
             uiRoot.AddComponent<GraphicRaycaster>();
             var rootRt = (RectTransform)uiRoot.transform;
 
-            // 배경 판: 위(노치까지)는 어두운 띠 + 금색 선, 아래는 목표 줄·강화 패널을 감싸는 틀 (UI v1, 05_ui_design.md)
-            var topBg = Ui.Box(rootRt, "TopBg", new Color32(12, 14, 22, 240));
-            Ui.BottomLeft(topBg.rectTransform, 0, layout.BattleTop, w + 2, layout.Height - layout.BattleTop + 2);
-            var topLine = Ui.Box(rootRt, "TopLine", new Color32(212, 150, 46, 255));
-            Ui.BottomLeft(topLine.rectTransform, 0, layout.BattleTop, w + 2, 1);
+            // 배경 판 (UI v1, 05_ui_design.md): 위(노치까지)와 아래(강화 패널)를 같은 금테 남색 판(panel)으로 감싼다.
+            // 위 판은 아래 테두리가 전투 영역 위 끝을 2px 덮고 위 테두리는 화면 밖으로 나간다 (아래 판이 아래 끝을 2px 덮는 것과 같음).
+            // 위 판은 위아래를 뒤집어 깐다: panel 그림의 밝은 금선(위 테두리)이 전투 화면 쪽에 오게 (아래 판과 같은 밝기의 금테로 전투 화면을 감쌈).
+            // 가운데를 기준으로 세로 배율 -1 — 픽셀은 그대로이고 늘어나지 않는다
+            var topBg = UiSkin.Frame(rootRt, "TopPanel", "panel");
+            var topRt = Ui.BottomLeft(topBg.rectTransform, -4, layout.BattleTop - 2, w + 8, layout.Height - layout.BattleTop + 10);
+            topRt.pivot = new Vector2(0.5f, 0.5f);
+            topRt.anchoredPosition += topRt.sizeDelta / 2;
+            topRt.localScale = new Vector3(1, -1, 1);
             float tabTop = layout.SafeBottom + ScreenLayout.TabBarHeight;
             var bottomBg = UiSkin.Frame(rootRt, "BottomPanel", "panel");
             Ui.BottomLeft(bottomBg.rectTransform, -4, tabTop - 6, w + 8, layout.BattleBottom - tabTop + 8);
@@ -239,16 +244,17 @@ namespace IdleGame.Presentation
             float safeW = w - layout.SafeLeft - layout.SafeRight;
             var hudArea = Ui.BottomLeft(Ui.Rect(rootRt, "HudArea"), layout.SafeLeft, layout.BattleTop, safeW, ScreenLayout.HudHeight);
             var battleArea = Ui.BottomLeft(Ui.Rect(rootRt, "BattleArea"), layout.SafeLeft, layout.BattleBottom, safeW, ScreenLayout.BattleHeight);
-            var goalArea = Ui.BottomLeft(Ui.Rect(rootRt, "GoalArea"), layout.SafeLeft, layout.BattleBottom - ScreenLayout.GoalBarHeight,
-                safeW, ScreenLayout.GoalBarHeight);
-            float panelHeight = layout.BattleBottom - ScreenLayout.GoalBarHeight - tabTop;
+            // 목표 줄은 전투 화면 아래쪽 땅 띠 위에 겹친다 (발밑에서 30px 아래): 강화 패널이 그만큼 길어져 한 번에 보이는 줄이 는다
+            var goalArea = Ui.BottomLeft(Ui.Rect(rootRt, "GoalArea"), layout.SafeLeft, layout.BattleBottom + 4, safeW,
+                ScreenLayout.GoalBarHeight);
+            float panelHeight = layout.BattleBottom - tabTop - 4;
             var panelArea = Ui.BottomLeft(Ui.Rect(rootRt, "PanelArea"), layout.SafeLeft, tabTop, safeW, panelHeight);
 
             floats = new FloatingTexts(worldLayer);
-            banner = new Banner(battleArea, 120);
+            banner = new Banner(battleArea, 100);
             battle = new BattleView(session, layout, chapters, world.transform, floats, banner);
             hud = new HudView(session, hudArea, safeW);
-            overlay = new BattleOverlay(session, battle, chapters, battleArea, worldLayer, safeW);
+            overlay = new BattleOverlay(session, battle, chapters, banner, battleArea, worldLayer, safeW);
             goal = new GoalBar(session, goalArea, safeW);
             panel = new UpgradePanel(session, panelArea, safeW, panelHeight);
             tabs = new BottomTabBar(rootRt, w, layout.SafeLeft, safeW, layout.SafeBottom, banner);
