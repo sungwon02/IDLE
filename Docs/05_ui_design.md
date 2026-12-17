@@ -3,7 +3,7 @@
 > 상태 표기: ✅ 확정 · 📝 제안(확인 필요) · Q번호 = `00_decisions.md`의 미해결 질문
 > 2026-12-16 사용자 요청: "현재 나와 있는 방치형 RPG처럼 UI와 디자인을 퀄리티 높게". 이 문서의 내용은 모두 📝 (실기기·스크린샷 확인 뒤 확정).
 > 그림: `Tools/pixel/ui_v1.py` → `Art/ui/` (UI 키트) · 검토 시트 `Docs/images/ui_kit_v1.png` · 화면 캡처는 PlayMode `ScreenshotTests` (Windows에서 아이폰 크기 화면을 그림으로 뽑음, `02_tech_design.md` §3.7)
-> 결과 화면 (2026-12-16, iPhone 17 크기): `Docs/images/ui_v1_main.png` (전투) · `Docs/images/ui_v1_boss.png` (보스전). 실기기(아이폰)에서는 아직 확인하지 못함 (Q42)
+> 결과 화면 (2026-12-16, iPhone 17 크기, 12-17에 챕터 배경 v1을 넣고 다시 찍음): `Docs/images/ui_v1_main.png` (전투) · `Docs/images/ui_v1_boss.png` (보스전) · `Docs/images/bg_v1_ingame.png` (챕터 10개 배경). 실기기(아이폰)에서는 아직 확인하지 못함 (Q42)
 
 ## 1. 방향
 
@@ -40,14 +40,14 @@
 
 ## 4. UI 키트 (`Art/ui/ui_atlas.json`)
 
-- 9-slice 틀: panel · panel_inner · plate · pill · row · slot · btn_green/blue/red/gold/gray · chip_on/off · tab_bar · tab_on · bar_bg · bar_fill(흰 바탕, 코드에서 색을 입힘) · dim
+- 9-slice 틀: panel · panel_inner · plate · pill · row · slot · btn_green/blue/red/gold/gray · chip_on/off · tab_bar · tab_on · bar_bg(불투명 — 반투명이면 전투 배경이 홈 안에 비침, 12-17) · bar_fill(흰 바탕, 코드에서 색을 입힘) · dim
 - 아이콘: ico_coin(원 — 엽전) · ico_ruby · ico_sp · ico_boss · ico_flag · ico_lock · ico_gear · ico_auto · ico_clock · badge · 스탯 8종(ico_stat_atk … ico_stat_expGain) · 탭 5종(ico_tab_grow/equip/gacha/book/quest) · portrait_frame
 - 코드는 이름으로 꺼낸다 (`UiSkin.Get("btn_green")`). 키트가 없으면 흰 상자로 대신 그리고 경고만 남긴다.
 
 ## 5. 아직 정하지 않은 것 (📝 / 질문)
 
 - 글꼴: 지금은 기기 글꼴 (D73). 한글 픽셀 폰트(갈무리·둥근모꼴)는 라이선스 확인 뒤 (`02_tech_design.md` §3.6) — 픽셀 UI와 가장 잘 맞으므로 추천.
-- 배경: 전투 배경은 아직 임시(하늘·땅, D73). 상용 수준으로 보이려면 챕터별 배경 그림이 가장 큰 차이를 만든다 (다음 아트 작업 후보).
+- 배경: 챕터별 배경 그림 v1을 넣었다 (2026-12-17, 검토 중, `03_art_guide.md` §7.1). 원경·중경·땅 3겹이 0.2·0.5·1.0배 속도로 흐르고, 하늘 띠 6개는 전투 영역 안(땅선 위 224픽셀)에서만 나눈다. HUD 뒤는 skyTop 한 색이다. 그림이 없는 챕터는 예전 임시 땅으로 그린다. 타일(256)이 화면(360~440)보다 좁아서 화산·예배당 같은 큰 그림이 한 화면에 두 번 보일 수 있다 (원경 타일을 512로 넓히면 없어짐).
 - 전투력 표시: 상용 게임은 프로필 옆에 "전투력"을 보여 주지만, 우리 설계에는 전투력 공식이 없어 넣지 않았다.
 - 스킬 칸·자동 버튼: 참고 게임의 핵심 UI지만 우리 설계에 스킬이 없다 — 넣으려면 게임 설계부터 정해야 한다.
 - 가로 화면: 참고 게임 하나는 가로·세로 전환을 지원하지만 우리는 세로 고정 (D1).

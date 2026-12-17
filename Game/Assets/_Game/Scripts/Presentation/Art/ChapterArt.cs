@@ -101,21 +101,39 @@ namespace IdleGame.Presentation
             };
         }
 
-        /// <summary>위에서 아래로 띠를 나눠 칠한 하늘 (폭 1, 높이 h).</summary>
-        public static Texture2D Sky(int h, Color32 top, Color32 bottom, int bands = 6)
+        /// <summary>
+        /// 띠를 나눠 칠한 하늘 (폭 1, 높이 h): 맨 아래 줄(땅선) = bottom, 위로 갈수록 top.
+        /// 띠는 아래 gradientHeight줄 안에서만 나누고 (0이면 h 전체), 그 위는 top 한 색이다.
+        /// Unity 텍스처는 0번 줄이 맨 아래다 (이전에는 이것을 거꾸로 써서 하늘이 뒤집혀 칠해졌음).
+        /// </summary>
+        public static Texture2D Sky(int h, Color32 top, Color32 bottom, int bands = 6, int gradientHeight = 0)
         {
             var tex = New(1, h);
-            var px = new Color32[h];
-            for (int y = 0; y < h; y++)
-            {
-                float t = 1f - y / (float)Mathf.Max(1, h - 1);                  // 0 = 아래, 1 = 위
-                float stepped = Mathf.Floor(t * bands) / Mathf.Max(1, bands - 1);
-                px[y] = Color32.Lerp(bottom, top, Mathf.Clamp01(stepped));
-            }
-            tex.SetPixels32(px);
+            tex.SetPixels32(SkyRows(h, top, bottom, bands, gradientHeight));
             tex.Apply(false, true);
             return tex;
         }
+
+        /// <summary>
+        /// Sky가 칠하는 줄 색 (0번 = 맨 아래 줄 = 땅선). bg_v1.py의 sky_rows와 같은 계산이다.
+        /// 띠 색은 정수로 섞는다: Color32.Lerp는 float로 계산한 뒤 버려서, 색에 따라 sky_rows보다 한 단계 낮게 나올 수 있다.
+        /// </summary>
+        public static Color32[] SkyRows(int h, Color32 top, Color32 bottom, int bands = 6, int gradientHeight = 0)
+        {
+            var px = new Color32[Mathf.Max(0, h)];
+            int gh = gradientHeight > 0 ? Mathf.Min(gradientHeight, h) : h;
+            int n = Mathf.Max(1, bands - 1);                                    // 띠 번호 0..n (0 = bottom, n = top)
+            for (int y = 0; y < px.Length; y++)
+            {
+                float t = y >= gh ? 1f : y / (float)Mathf.Max(1, gh - 1);     // 0 = 아래(땅선), 1 = 위
+                int k = Mathf.Clamp(Mathf.FloorToInt(t * bands), 0, n);
+                px[y] = new Color32(Mix(bottom.r, top.r, k, n), Mix(bottom.g, top.g, k, n), Mix(bottom.b, top.b, k, n), Mix(bottom.a, top.a, k, n));
+            }
+            return px;
+        }
+
+        /// <summary>bottom에서 top 쪽으로 k/n만큼 섞은 값의 내림 (bg_v1.py의 int(bottom + (top - bottom) * k / n)과 같음).</summary>
+        static byte Mix(byte bottom, byte top, int k, int n) => (byte)((bottom * (n - k) + top * k) / n);
 
         /// <summary>땅 띠: 위쪽 풀 줄 + 32픽셀 주기의 바둑판 (흐르는 것이 보이게).</summary>
         public static Texture2D Ground(int w, int h, Color32 grass, Color32 ground, Color32 alt)

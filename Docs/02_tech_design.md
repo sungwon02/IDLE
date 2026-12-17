@@ -44,11 +44,11 @@ Game/Assets/_Game/
 │  └─ Presentation/    GameRoot(시작점), 화면 배율(ScreenLayout), 그림 시트·애니메이션, 전투 연출, UI
 ├─ Resources/
 │  ├─ Balance/balance.json   밸런스 수치 (📝 바꿀 수 있는 기본값, D73)
-│  ├─ Data/chapters.json     챕터별 배경 색(임시)·몬스터·보스 (D71)
+│  ├─ Data/chapters.json     챕터별 하늘 색·몬스터·보스 (D71), 땅 색은 배경 그림이 없을 때만 씀
 │  └─ Art/                   `IDLE/Art/`의 시트·메타데이터 복사본 (ProjectSetup이 복사)
 ├─ Tests/
 │  ├─ EditMode/        Core·Domain·저장 단위 테스트
-│  └─ PlayMode/        Main 씬을 띄워 전투 루프 확인
+│  └─ PlayMode/        Main 씬을 띄워 전투 루프 확인, 전투 배경·하늘, 화면 캡처(환경 변수가 있을 때만)
 ├─ Editor/
 │  ├─ Setup/           그림 복사·가져오기 설정, Main 씬 생성, 세로 고정 (ProjectSetup)
 │  └─ Build/           iOS 빌드 (BuildCommands)
@@ -200,8 +200,8 @@ Game/Assets/_Game/
     - 테스트: `unity test C:\Users\kimsw\Projects\IDLE\Game --mode EditMode -o <결과 xml 절대 경로>` (첫 실행은 가져오기 포함 약 10분). 2026-12-16 EditMode 74개·PlayMode 1개 통과
     - 에디터 열기: `unity open C:\Users\kimsw\Projects\IDLE\Game`. 처음에는 빈 씬이 열리므로 Project 창에서 `Assets/_Game/Scenes/Main`을 연 뒤 ▶. 한글은 Windows에서도 정상 표시됨 (사용자 확인)
     - Python 도구는 `python3` 대신 `python -I ...`로 실행한다
-    - 화면 캡처 (iOS 시뮬레이터 대신, 2026-12-16): `$env:IDLE_SCREENSHOT_DIR='<절대 경로>'; unity test <절대 경로>\Game --mode PlayMode --filter ScreenshotTests -o <절대 경로>` → iPhone 17 크기(1206×2622, 안전 영역 위 62·아래 34)로 `main.png`(전투)·`boss.png`(보스전)를 그림 파일로 뽑는다. 환경 변수가 없으면 이 테스트는 건너뛴다. 에디터가 열려 있으면 `unity projects close <절대 경로>\Game --if-saved`로 먼저 닫는다
-    - UI 키트를 다시 만든 뒤: `python -I Tools/pixel/ui_v1.py` → `unity run <절대 경로>\Game -- -executeMethod IdleGame.EditorTools.ProjectSetup.SyncArt` (Art/ui → Resources/Art/UI)
+    - 화면 캡처 (iOS 시뮬레이터 대신, 2026-12-16): `$env:IDLE_SCREENSHOT_DIR='<절대 경로>'; unity test <절대 경로>\Game --mode PlayMode --filter ScreenshotTests -o <절대 경로>` → iPhone 17 크기(1206×2622, 안전 영역 위 62·아래 34)로 `main.png`(전투)·`boss.png`(보스전)·`ch01~ch10.png`(챕터마다 배경과 그 챕터 몬스터)를 그림 파일로 뽑는다. 환경 변수가 없으면 이 테스트는 건너뛴다. 에디터가 열려 있으면 `unity projects close <절대 경로>\Game --if-saved`로 먼저 닫는다
+    - UI 키트를 다시 만든 뒤: `python -I Tools/pixel/ui_v1.py` → `unity run <절대 경로>\Game -- -executeMethod IdleGame.EditorTools.ProjectSetup.SyncArt` (Art/ui → Resources/Art/UI). 전투 배경도 같은 방법: `python -I Tools/pixel/bg_v1.py` → SyncArt (Art/backgrounds → Resources/Art/Backgrounds)
     - 처음 열 때 Unity가 `ProjectSettings/EditorBuildSettings.asset`·`ShaderGraphSettings.asset`의 줄바꿈만 바꾸고, 코드 편집기용 `Game/Game.slnx`·`Game/.vsconfig`를 만든다 (내용 변경 없음, 커밋하지 않음)
 - MVP 1단계 확인 기록 (2026-12-01, iPhone 17 시뮬레이터 iOS 27.2, 논리 402×874·배율 3·안전 영역 위 62·아래 34): 실행 → 자동 전투(이동·공격·피해 숫자·처치 보상) → 원 강화·SP 사용이 피해량에 바로 반영 → 보스 실패 시 자동 사냥·"보스 도전" 버튼 → 보스 처치 시 "클리어! 루비 +20"·다음 스테이지 → 테스트 메뉴로 원 상한 "9,999극 원 (최대)" 표시 → 강제 종료 뒤 다시 실행해도 진행 유지 → 홈 버튼(백그라운드)으로 저장. **이어서 사용자 아이폰(iPhone 17)에 설치해 사용자가 직접 확인, 문제 없음 (D74)**. 기기 저장 위치는 앱의 `Documents/save.json` (`xcrun devicectl device copy from ... --domain-type appDataContainer`로 꺼내 볼 수 있음).
 - 밸런스: `Tools/`에 밸런스 시뮬레이터를 두고, Domain과 같은 공식으로 "스테이지별 도달 시간"을 계산한다.

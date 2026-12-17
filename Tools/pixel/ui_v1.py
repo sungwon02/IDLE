@@ -9,7 +9,7 @@
 
 용사·몬스터(hero_v2.py)와 같은 규칙: 재질마다 5단계 명암(빛은 왼쪽 위), 1px 외곽선 V.OUTLINE,
 안티에일리어싱·흐림·그라데이션 없음(명암 단계 띠만), 완성된 그림을 늘리거나 돌리지 않음.
-반투명은 pill·bar_bg 채움(알파 215)과 dim(알파 160)뿐이다.
+반투명은 pill 채움(알파 215)과 dim(알파 160)뿐이다. bar_bg(막대 홈)는 배경이 비치지 않게 불투명.
 9-slice 그림은 늘어나는 가운데 줄·칸이 모두 같아서 어떤 크기로 늘려도 깨지지 않는다 (실행할 때 검사).
 """
 import json
@@ -444,10 +444,11 @@ def spr_tab_on():
 
 
 def spr_bar_bg():
+    """막대 홈: 불투명 남색 (반투명이면 전투 배경 그림이 홈 안에 비쳐 보임, 2026-12-17)."""
     cv = Canvas(8, 8)
 
     def fn(x, y, d, s):
-        return OUTLINE if d == 0 else NAVY[0] + (A_FILL,)
+        return OUTLINE if d == 0 else NAVY[0] + (255,)
 
     paint(cv, rrect(0, 0, 7, 7, 1), fn)
     return cv
@@ -1139,7 +1140,7 @@ EXPECTED = {
     "ico_stat_expGain": (24, 24), "ico_tab_grow": (24, 24), "ico_tab_equip": (24, 24), "ico_tab_gacha": (24, 24),
     "ico_tab_book": (24, 24), "ico_tab_quest": (24, 24), "portrait_frame": (44, 44),
 }
-ALPHA_OK = {"pill": {0, 255, A_FILL}, "bar_bg": {0, 255, A_FILL}, "dim": {0, A_DIM}}
+ALPHA_OK = {"pill": {0, 255, A_FILL}, "dim": {0, A_DIM}}
 
 
 # ================================================================ 검사
@@ -1462,7 +1463,7 @@ def main():
         "ppu": PPU,
         "note": "UI 키트 v1 (Tools/pixel/ui_v1.py가 생성). border는 Unity 순서 [왼쪽, 아래, 오른쪽, 위], 0이면 늘리지 않는 아이콘. "
                 "9-slice 그림은 늘어나는 가운데 줄·칸이 모두 같아 어떤 크기로 늘려도 깨지지 않음. "
-                "bar_fill은 흰색 바탕이라 코드에서 색을 곱해 씀. 반투명은 pill·bar_bg 채움(알파 215)과 dim(알파 160)뿐. "
+                "bar_fill은 흰색 바탕이라 코드에서 색을 곱해 씀. 반투명은 pill 채움(알파 215)과 dim(알파 160)뿐 (bar_bg는 불투명). "
                 "portrait_frame은 가운데 36x36이 투명 (얼굴을 아래에 그림).",
         "sprites": entries,
     }

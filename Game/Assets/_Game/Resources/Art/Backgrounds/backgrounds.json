@@ -1,0 +1,89 @@
+{
+ "tile_width": 256,
+ "layers": [
+  {
+   "name": "far",
+   "factor": 0.2
+  },
+  {
+   "name": "mid",
+   "factor": 0.5
+  },
+  {
+   "name": "ground",
+   "factor": 1.0
+  }
+ ],
+ "chapters": [
+  {
+   "id": 1,
+   "name": "초원",
+   "far": "ch01_far.png",
+   "mid": "ch01_mid.png",
+   "ground": "ch01_ground.png"
+  },
+  {
+   "id": 2,
+   "name": "호숫가",
+   "far": "ch02_far.png",
+   "mid": "ch02_mid.png",
+   "ground": "ch02_ground.png"
+  },
+  {
+   "id": 3,
+   "name": "동굴",
+   "far": "ch03_far.png",
+   "mid": "ch03_mid.png",
+   "ground": "ch03_ground.png"
+  },
+  {
+   "id": 4,
+   "name": "깊은 동굴",
+   "far": "ch04_far.png",
+   "mid": "ch04_mid.png",
+   "ground": "ch04_ground.png"
+  },
+  {
+   "id": 5,
+   "name": "고블린 마을",
+   "far": "ch05_far.png",
+   "mid": "ch05_mid.png",
+   "ground": "ch05_ground.png"
+  },
+  {
+   "id": 6,
+   "name": "화산 기슭",
+   "far": "ch06_far.png",
+   "mid": "ch06_mid.png",
+   "ground": "ch06_ground.png"
+  },
+  {
+   "id": 7,
+   "name": "묘지",
+   "far": "ch07_far.png",
+   "mid": "ch07_mid.png",
+   "ground": "ch07_ground.png"
+  },
+  {
+   "id": 8,
+   "name": "저주받은 성",
+   "far": "ch08_far.png",
+   "mid": "ch08_mid.png",
+   "ground": "ch08_ground.png"
+  },
+  {
+   "id": 9,
+   "name": "바위 산",
+   "far": "ch09_far.png",
+   "mid": "ch09_mid.png",
+   "ground": "ch09_ground.png"
+  },
+  {
+   "id": 10,
+   "name": "용암 지대",
+   "far": "ch10_far.png",
+   "mid": "ch10_mid.png",
+   "ground": "ch10_ground.png"
+  }
+ ]
+}

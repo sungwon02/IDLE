@@ -1,6 +1,6 @@
 {
  "ppu": 32,
- "note": "UI 키트 v1 (Tools/pixel/ui_v1.py가 생성). border는 Unity 순서 [왼쪽, 아래, 오른쪽, 위], 0이면 늘리지 않는 아이콘. 9-slice 그림은 늘어나는 가운데 줄·칸이 모두 같아 어떤 크기로 늘려도 깨지지 않음. bar_fill은 흰색 바탕이라 코드에서 색을 곱해 씀. 반투명은 pill·bar_bg 채움(알파 215)과 dim(알파 160)뿐. portrait_frame은 가운데 36x36이 투명 (얼굴을 아래에 그림).",
+ "note": "UI 키트 v1 (Tools/pixel/ui_v1.py가 생성). border는 Unity 순서 [왼쪽, 아래, 오른쪽, 위], 0이면 늘리지 않는 아이콘. 9-slice 그림은 늘어나는 가운데 줄·칸이 모두 같아 어떤 크기로 늘려도 깨지지 않음. bar_fill은 흰색 바탕이라 코드에서 색을 곱해 씀. 반투명은 pill 채움(알파 215)과 dim(알파 160)뿐 (bar_bg는 불투명). portrait_frame은 가운데 36x36이 투명 (얼굴을 아래에 그림).",
  "sprites": [
   {
    "name": "panel",

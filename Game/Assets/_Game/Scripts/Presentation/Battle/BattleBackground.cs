@@ -96,10 +96,15 @@ namespace IdleGame.Presentation
             for (int i = root.childCount - 1; i >= 0; i--) Object.Destroy(root.GetChild(i).gameObject);
         }
 
+        /// <summary>
+        /// 땅선부터 화면 맨 위까지 칠한다. 띠 6개는 전투 영역 하늘(땅선~전투 영역 위 끝, 224픽셀) 안에서만 나눠
+        /// 배경 그림을 그릴 때 기준으로 삼은 하늘(bg_v1.py sky_rows)과 같게 하고, 그 위(HUD 뒤)는 skyTop 한 색으로 둔다.
+        /// </summary>
         void BuildSky(ChapterDef ch)
         {
             int skyHeight = Mathf.CeilToInt(layout.Height - layout.GroundY) + 1;
-            var tex = PixelTextures.Sky(skyHeight, ChapterArt.Hex(ch.skyTop), ChapterArt.Hex(ch.skyBottom));
+            int bandHeight = Mathf.RoundToInt(layout.BattleTop - layout.GroundY);
+            var tex = PixelTextures.Sky(skyHeight, ChapterArt.Hex(ch.skyTop), ChapterArt.Hex(ch.skyBottom), 6, bandHeight);
             var sprite = Sprite.Create(tex, new Rect(0, 0, 1, skyHeight), Vector2.zero, ScreenLayout.Ppu, 0, SpriteMeshType.FullRect);
             owned.Add(tex);
             owned.Add(sprite);
