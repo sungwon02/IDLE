@@ -226,11 +226,23 @@ namespace IdleGame.Presentation
     /// </summary>
     public sealed class Bar
     {
+        const float TrailHold = 0.2f;
+        const float TrailShrink = 0.25f;
+
         readonly RectTransform root;
         readonly RectTransform fill;
         readonly Image fillImage;
         float lastRatio = -1;
         float lastWidth = -1;
+        float fillPx;
+
+        // 깎인 양 잔상 (EnableTrail을 부른 막대만)
+        RectTransform trail;
+        Image trailImage;
+        float trailPx;
+        float holdLeft;
+        float shrinkFrom;
+        float shrinkT = 1f;
 
         public Bar(Transform parent, string name, Color color)
         {
@@ -248,9 +260,35 @@ namespace IdleGame.Presentation
 
         public RectTransform Root => root;
 
+        /// <summary>앞 채움 폭 (픽셀).</summary>
+        public float FillPixels => fillPx;
+
+        /// <summary>잔상 폭 (픽셀, 잔상이 없으면 0).</summary>
+        public float TrailPixels => trail == null ? 0 : Mathf.Round(trailPx);
+
         public void SetColor(Color c)
         {
             if (fillImage.color != c) fillImage.color = c;
+        }
+
+        /// <summary>
+        /// 깎인 양 잔상 (보스 체력, 비평 3번): 앞 채움 뒤에 단색 채움을 하나 더 두고, 깎이면 0.2초 머문 뒤 0.25초에 걸쳐
+        /// 앞 채움까지 줄어든다 (폭은 정수 픽셀). 매 프레임 Tick을 불러야 한다.
+        /// </summary>
+        public void EnableTrail(Color color)
+        {
+            if (trail != null) return;
+            trailImage = UiSkin.Frame(root, "Trail", "bar_fill");
+            trailImage.color = color;
+            trail = trailImage.rectTransform;
+            trail.anchorMin = Vector2.zero;
+            trail.anchorMax = new Vector2(0, 1);
+            trail.pivot = new Vector2(0, 0.5f);
+            trail.anchoredPosition = new Vector2(1, 0);
+            trail.sizeDelta = new Vector2(0, -2);
+            trail.SetSiblingIndex(fill.GetSiblingIndex());   // 앞 채움 뒤에 그린다
+            trailImage.enabled = false;
+            trailPx = fillPx;
         }
 
         public void Set(double ratio)
@@ -261,8 +299,57 @@ namespace IdleGame.Presentation
             lastRatio = r;
             lastWidth = inner;
             float px = Mathf.Round(r * inner);
+            if (trail != null)
+            {
+                if (px >= trailPx)
+                {
+                    trailPx = px;       // 늘었거나 새로 찼다: 잔상 없이 같이
+                    holdLeft = 0f;
+                    shrinkT = 1f;
+                }
+                else if (px < fillPx)
+                {
+                    holdLeft = TrailHold;   // 깎였다: 잔상은 지금 폭에 잠깐 머문다
+                    shrinkT = 1f;
+                }
+            }
+            fillPx = px;
             fill.sizeDelta = new Vector2(px, -2);
             fillImage.enabled = px >= 1;
+            ApplyTrail();
+        }
+
+        public void Tick(float dt)
+        {
+            if (trail == null || trailPx <= fillPx) return;
+            if (holdLeft > 0f)
+            {
+                holdLeft -= dt;
+                if (holdLeft <= 0f)
+                {
+                    shrinkFrom = trailPx;
+                    shrinkT = 0f;
+                }
+            }
+            else if (shrinkT < 1f)
+            {
+                shrinkT = Mathf.Min(1f, shrinkT + dt / TrailShrink);
+                trailPx = Mathf.Lerp(shrinkFrom, fillPx, shrinkT);
+            }
+            else
+            {
+                trailPx = fillPx;
+            }
+            ApplyTrail();
+        }
+
+        void ApplyTrail()
+        {
+            if (trail == null) return;
+            float w = Mathf.Round(trailPx);
+            trail.sizeDelta = new Vector2(w, -2);
+            bool on = w > fillPx;
+            if (trailImage.enabled != on) trailImage.enabled = on;
         }
 
         public void SetActive(bool on)

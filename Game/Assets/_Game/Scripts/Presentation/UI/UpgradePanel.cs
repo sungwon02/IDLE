@@ -31,6 +31,22 @@ namespace IdleGame.Presentation
             public bool Known;
             public bool WasActive;
             public float LayoutScale;
+
+            // 강화 피드백 (비평 6번)
+            public RectTransform Icon;
+            public bool IconUp;
+            public float IconBounceLeft;
+            public Image RowFlash;
+            public float RowFlashLeft;
+            public Text Plus;
+            public Outline PlusOutline;
+            public Color PlusColor;
+            public Vector2 PlusPos;
+            public float PlusAge = -1f;
+            public float LvGoldLeft;
+            public HoldRepeat Hold;
+            public int RepeatFx;
+            public int PendingCount;
         }
 
         const float RowHeight = 46;
@@ -42,8 +58,16 @@ namespace IdleGame.Presentation
         /// <summary>비용 아이콘 아래 끝 (버튼 아래에서): 버튼 아래 턱(2px) 바로 위.</summary>
         const float CostIconY = 3;
 
+        const float RowFlashTime = 0.15f;
+        const float IconBounceTime = 0.1f;
+        const float PlusLife = 0.6f;
+        const float PlusRise = 12f;
+        const float LvGoldTime = 0.3f;
+
         static readonly Color ChipOnText = new Color32(58, 32, 14, 255);
         static readonly Color CantAfford = new Color32(255, 128, 120, 255);
+        static readonly Color WonPlusColor = new Color32(140, 240, 140, 255);
+        static readonly Color SpPlusColor = new Color32(120, 200, 255, 255);
 
         static readonly StatId[] WonOrder =
         {
@@ -122,6 +146,7 @@ namespace IdleGame.Presentation
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 20;
+            scroll.onValueChanged.AddListener(_ => StopHolds());   // 목록이 움직이면 꾹 누르기 반복을 멈춘다
 
             wonList = Ui.TopLeft(Ui.Rect(content, "WonList"), 0, 0, width, 10);
             for (int i = 0; i < WonOrder.Length; i++)
@@ -171,14 +196,28 @@ namespace IdleGame.Presentation
             irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
             irt.pivot = new Vector2(0.5f, 0.5f);
             irt.anchoredPosition = Vector2.zero;
+            row.Icon = irt;
 
             row.Name = Ui.Label(row.Root, "Name", 12, Ui.Text, bold: true);
             Ui.TopLeft(row.Name.rectTransform, 48, 6, width - 180, 16);
             row.Value = Ui.Label(row.Root, "Value", 12, Ui.SubText);
             Ui.TopLeft(row.Value.rectTransform, 48, 24, width - 180, 16);
 
-            // 강화 버튼: 윗줄 "강화"(굵게), 아랫줄 [비용 아이콘][숫자]를 한 덩어리로 가운데 (LayoutCost)
-            row.Button = UiSkin.Button(row.Root, "Buy", "btn_green", "", onBuy, 12, twoLines: true);
+            // 강화 버튼: 윗줄 "강화"(굵게), 아랫줄 [비용 아이콘][숫자]를 한 덩어리로 가운데 (LayoutCost).
+            // 꾹 누르면 연속으로 산다 (HoldRepeat). 반복한 뒤 손을 뗄 때의 클릭은 버린다
+            row.Button = UiSkin.Button(row.Root, "Buy", "btn_green", "", null, 12, twoLines: true);
+            var hold = row.Button.Image.gameObject.AddComponent<HoldRepeat>();
+            hold.Init(row.Button.Button, onBuy);
+            hold.Pressed += () =>
+            {
+                row.RepeatFx = 0;
+                row.PendingCount = 0;
+            };
+            row.Hold = hold;
+            row.Button.Button.onClick.AddListener(() =>
+            {
+                if (!hold.ConsumeClick()) onBuy();
+            });
             Ui.TopRight(row.Button.Image.rectTransform, 4, 4, 106, RowHeight - 8);
             row.Button.Label.fontSize = 10;
             row.Button.Label.fontStyle = FontStyle.Bold;
@@ -196,7 +235,76 @@ namespace IdleGame.Presentation
             row.Flash = UiSkin.Frame(row.Button.Image.rectTransform, "Flash", "tab_on");
             Ui.Stretch(row.Flash.rectTransform);
             row.Flash.enabled = false;
+
+            // 강화한 순간 (비평 6번): 줄 크기 금테 0.15초 + 아이콘 칸 위에서 "+n"이 12px 떠오름 (줄 안이라 목록 가장자리에 잘리지 않음)
+            row.RowFlash = UiSkin.Frame(row.Root, "RowFlash", "tab_on");
+            Ui.Stretch(row.RowFlash.rectTransform);
+            row.RowFlash.enabled = false;
+            row.Plus = Ui.Label(row.Root, "Plus", 12, WonPlusColor, TextAnchor.LowerCenter, bold: true, shadow: false);
+            Ui.TopLeft(row.Plus.rectTransform, 5 + 18 - 30, 22, 60, 16);
+            row.PlusPos = row.Plus.rectTransform.anchoredPosition;
+            row.PlusOutline = Ui.AddOutline(row.Plus);
+            row.Plus.gameObject.SetActive(false);
             return row;
+        }
+
+        /// <summary>강화·SP 사용 이벤트: 그 줄에 금테·아이콘 튀기·"+n"·레벨 글씨 금색. 꾹 눌러 반복하는 중에는 3번에 1번만.</summary>
+        public void Handle(GameEvent e)
+        {
+            if (e.Type == GameEventType.StatUpgraded)
+            {
+                int i = System.Array.IndexOf(WonOrder, (StatId)e.Int);
+                if (i >= 0) Feedback(wonRows[i], (int)e.Amount, WonPlusColor);
+            }
+            else if (e.Type == GameEventType.SpSpent)
+            {
+                int i = System.Array.IndexOf(SpOrder, (SpStatId)e.Int);
+                if (i >= 0) Feedback(spRows[i], (int)e.Amount, SpPlusColor);
+            }
+        }
+
+        static void Feedback(Row row, int count, Color color)
+        {
+            if (row.Hold.Repeating)
+            {
+                // 꾹 눌러 반복하는 중: 금테는 계속 켜 두고, 나머지 연출은 3번에 1번만 — 건너뛴 횟수는 모아 "+3"처럼 보여 준다
+                row.RowFlashLeft = RowFlashTime;
+                row.PendingCount += count;
+                if (row.RepeatFx++ % 3 != 0) return;
+                count = row.PendingCount;
+                row.PendingCount = 0;
+            }
+            else
+            {
+                row.RepeatFx = 0;
+                row.PendingCount = 0;
+            }
+            row.RowFlashLeft = RowFlashTime;
+            row.IconBounceLeft = IconBounceTime;
+            row.LvGoldLeft = LvGoldTime;
+            row.PlusColor = color;
+            row.PlusAge = 0f;
+            Ui.SetText(row.Plus, "+" + count);
+            row.Plus.gameObject.SetActive(true);
+            PlacePlus(row, 0f);
+        }
+
+        void StopHolds()
+        {
+            foreach (var row in wonRows) row.Hold.Stop();
+            foreach (var row in spRows) row.Hold.Stop();
+        }
+
+        /// <summary>"+n": 12px 떠오르며 0.6초 (뒤 40%에서 흐려짐).</summary>
+        static void PlacePlus(Row row, float t)
+        {
+            float ease = 1f - (1f - t) * (1f - t);
+            row.Plus.rectTransform.anchoredPosition = row.PlusPos + new Vector2(0, Mathf.Round(PlusRise * ease));
+            float a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+            var c = row.PlusColor;
+            c.a = a;
+            row.Plus.color = c;
+            row.PlusOutline.effectColor = new Color(0.07f, 0.04f, 0.1f, 0.85f * a);
         }
 
         /// <summary>버튼 아랫줄: [아이콘 16][2px][숫자]를 한 덩어리로 버튼 가운데에 둔다. 아이콘이 없으면(MAX) 글씨만 가운데.</summary>
@@ -289,6 +397,35 @@ namespace IdleGame.Presentation
                 if (row.FlashLeft > 0) row.FlashLeft -= dt;
                 bool on = row.FlashLeft > 0;
                 if (row.Flash.enabled != on) row.Flash.enabled = on;
+
+                if (row.RowFlashLeft > 0) row.RowFlashLeft -= dt;
+                bool rowOn = row.RowFlashLeft > 0;
+                if (row.RowFlash.enabled != rowOn) row.RowFlash.enabled = rowOn;
+
+                if (row.IconBounceLeft > 0) row.IconBounceLeft -= dt;
+                bool up = row.IconBounceLeft > 0;
+                if (up != row.IconUp)
+                {
+                    row.IconUp = up;
+                    row.Icon.anchoredPosition = new Vector2(0, up ? 2 : 0);
+                }
+
+                if (row.LvGoldLeft > 0) row.LvGoldLeft -= dt;
+
+                if (row.PlusAge >= 0f)
+                {
+                    row.PlusAge += dt;
+                    float t = row.PlusAge / PlusLife;
+                    if (t >= 1f)
+                    {
+                        row.PlusAge = -1f;
+                        row.Plus.gameObject.SetActive(false);
+                    }
+                    else
+                    {
+                        PlacePlus(row, t);
+                    }
+                }
             }
         }
 
@@ -303,7 +440,8 @@ namespace IdleGame.Presentation
                 var row = wonRows[i];
                 var q = session.Quote(id, amount);
                 string maxText = def.HasMax ? $"/{def.MaxLevel}" : "";
-                Ui.SetText(row.Name, $"{def.Name}  <size=10><color=#A0A8BA>Lv.{level}{maxText}</color></size>");
+                string lvColor = row.LvGoldLeft > 0 ? "#FFD148" : "#A0A8BA";   // 강화한 순간 0.3초 금색
+                Ui.SetText(row.Name, $"{def.Name}  <size=10><color={lvColor}>Lv.{level}{maxText}</color></size>");
 
                 string now = FormatStat(id, WonStatMath.Value(def, level));
                 if (q.MaxedOut)
@@ -340,7 +478,8 @@ namespace IdleGame.Presentation
                 var def = cfg.SpStat(id);
                 int points = session.Player.SpLevels[(int)id];
                 var row = spRows[i];
-                Ui.SetText(row.Name, $"{def.Name}  <size=10><color=#A0A8BA>{points} SP</color></size>");
+                string lvColor = row.LvGoldLeft > 0 ? "#FFD148" : "#A0A8BA";
+                Ui.SetText(row.Name, $"{def.Name}  <size=10><color={lvColor}>{points} SP</color></size>");
                 string unit = id == SpStatId.CritDmg ? "%p" : "%";
                 Ui.SetText(row.Value,
                     $"+{FormatPercentNumber(points * def.PerPoint)}{unit} → <color=#8CF08C>+{FormatPercentNumber((points + use) * def.PerPoint)}{unit}</color>");

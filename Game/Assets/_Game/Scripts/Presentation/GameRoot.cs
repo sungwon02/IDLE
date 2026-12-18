@@ -42,6 +42,7 @@ namespace IdleGame.Presentation
         UpgradePanel panel;
         GoalBar goal;
         BottomTabBar tabs;
+        RewardFx fx;
         DevPanel dev;
         FloatingTexts floats;
         Banner banner;
@@ -127,11 +128,19 @@ namespace IdleGame.Presentation
             session.Tick(dt);
             events.Clear();
             session.DrainEvents(events);
-            foreach (var e in events) battle.Handle(e);
+            foreach (var e in events)
+            {
+                fx.Handle(e);       // 처치 자리를 잡으려고 BattleView보다 먼저 (BattleView가 같은 이벤트에서 적을 쓰러지는 칸으로 옮김)
+                battle.Handle(e);
+                hud.Handle(e);
+                panel.Handle(e);
+            }
 
             battle.Tick(dt);
             floats.Tick(dt);
             banner.Tick(dt);
+            fx.Tick(dt);
+            hud.Tick(dt);
             panel.Tick(Time.unscaledDeltaTime);
 
             // 막대·위치는 매 프레임, 글씨는 0.1초마다 (매 프레임 문자열을 만들지 않게)
@@ -220,6 +229,9 @@ namespace IdleGame.Presentation
             var scaler = uiRoot.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.scaleFactor = layout.Scale;
+            // 드래그로 보는 거리를 논리 10px로 (기본값은 화면 10px = 배율 3에서 약 3pt라, 꾹 누르는 중 손가락이 조금만 움직여도
+            // 목록 드래그가 시작되어 연속 강화가 끊긴다)
+            if (EventSystem.current != null) EventSystem.current.pixelDragThreshold = Mathf.RoundToInt(10 * layout.Scale);
             scaler.referencePixelsPerUnit = ScreenLayout.Ppu;
             uiRoot.AddComponent<GraphicRaycaster>();
             var rootRt = (RectTransform)uiRoot.transform;
@@ -260,6 +272,7 @@ namespace IdleGame.Presentation
             tabs = new BottomTabBar(rootRt, w, layout.SafeLeft, safeW, layout.SafeBottom, banner);
             dev = DevPanel.Enabled ? new DevPanel(session, battleArea, safeW, ResetProgress) : null;
             worldLayer.SetAsLastSibling();
+            fx = new RewardFx(worldLayer, hud, battle);
 
             hud.Refresh();
             goal.Refresh();

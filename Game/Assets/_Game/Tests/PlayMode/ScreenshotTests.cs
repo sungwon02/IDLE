@@ -142,6 +142,76 @@ namespace IdleGame.Tests
             rt.Release();
         }
 
+        /// <summary>
+        /// 움직이는 연출을 멈춘 장면으로 찍는다 (비평 3·5·6번): 엽전이 날아가는 중(fx_coins), 원 칸 옆 증가량(fx_gain),
+        /// 강화한 줄의 금테·"+1"(fx_upgrade), 보스 등장 배너(fx_boss_banner), 보스 체력 잔상(fx_boss_hit).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CaptureEffects()
+        {
+            string outDir = Environment.GetEnvironmentVariable("IDLE_SCREENSHOT_DIR");
+            if (string.IsNullOrEmpty(outDir))
+            {
+                Assert.Ignore("IDLE_SCREENSHOT_DIR가 없어서 스크린샷을 건너뜀");
+                yield break;
+            }
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var root = UnityEngine.Object.FindFirstObjectByType<GameRoot>();
+            Assert.IsNotNull(root?.Session, "게임 시작 실패");
+            var cam = Camera.main;
+            var rt = new RenderTexture(Width, Height, 24) { filterMode = FilterMode.Point };
+            cam.targetTexture = rt;
+
+            var s = root.Session;
+            s.DevAddWon(5000);
+            s.Buy(StatId.Atk, BuyAmount.Ten);
+            s.Buy(StatId.Hp, BuyAmount.Ten);
+            s.Player.AutoBoss = false;
+            for (int i = 0; i < 40; i++) yield return null;   // 원 추가로 늘어난 숫자가 다 오를 때까지
+
+            // 1) 처치 직후: 엽전이 날아가는 중, 2) 닿은 뒤: 원 칸 옆 "+N원"
+            int kills = s.Battle.Kills;
+            float end = Time.realtimeSinceStartup + 15f;
+            while (Time.realtimeSinceStartup < end && s.Battle.Kills == kills) yield return null;
+            Assert.Less(Time.realtimeSinceStartup, end, "처치가 일어나지 않음");
+            yield return new WaitForSeconds(0.25f);
+            Save(cam, rt, Path.Combine(outDir, "fx_coins.png"));
+            yield return new WaitForSeconds(0.45f);
+            Save(cam, rt, Path.Combine(outDir, "fx_gain.png"));
+            yield return null;   // 그림 저장으로 길어진 프레임을 먼저 넘긴다 (패널 연출은 실제 시간으로 흐름)
+
+            // 3) 강화: 그 줄의 금테·아이콘 튀기·"+1"·레벨 글씨 금색 (다음 프레임에 GameRoot가 이벤트를 처리한 직후)
+            s.DevAddWon(1000);
+            s.Buy(StatId.Atk, BuyAmount.One);
+            yield return null;
+            Save(cam, rt, Path.Combine(outDir, "fx_upgrade.png"));
+
+            // 4) 보스 등장 배너, 5) 보스를 때린 직후: 체력 막대의 깎인 양 잔상
+            s.Player.Farming = true;
+            end = Time.realtimeSinceStartup + 15f;
+            while (Time.realtimeSinceStartup < end && !(s.Battle.Phase == BattlePhase.Travel && s.Battle.NextIsBoss))
+            {
+                if (s.Battle.CanRequestBoss) s.RequestBoss();
+                yield return null;
+            }
+            Assert.Less(Time.realtimeSinceStartup, end, "보스가 오지 않음");
+            yield return new WaitForSeconds(0.2f);
+            Save(cam, rt, Path.Combine(outDir, "fx_boss_banner.png"));
+            end = Time.realtimeSinceStartup + 15f;
+            while (Time.realtimeSinceStartup < end && !s.Battle.InBossFight) yield return null;
+            double hp = s.Battle.Enemy != null ? s.Battle.Enemy.Hp : 0;
+            while (Time.realtimeSinceStartup < end && s.Battle.InBossFight && s.Battle.Enemy.Hp >= hp) yield return null;
+            Assert.Less(Time.realtimeSinceStartup, end, "보스를 때리지 못함");
+            yield return new WaitForSeconds(0.1f);
+            Save(cam, rt, Path.Combine(outDir, "fx_boss_hit.png"));
+
+            cam.targetTexture = null;
+            rt.Release();
+        }
+
         static void Save(Camera cam, RenderTexture rt, string path)
         {
             cam.Render();

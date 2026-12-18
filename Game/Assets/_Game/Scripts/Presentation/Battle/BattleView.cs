@@ -110,6 +110,7 @@ namespace IdleGame.Presentation
             {
                 case GameEventType.TravelStarted:
                     PrepareEnemy(e.Flag);
+                    if (e.Flag) banner.Show($"보스 등장! {EnemyName}", new Color32(255, 110, 110, 255), 1.2f);
                     break;
                 case GameEventType.EnemySpawned:
                     enemy.X = EngageX(enemy);
@@ -138,8 +139,7 @@ namespace IdleGame.Presentation
                         new Color32(255, 110, 110, 255), 12, life: 0.7f, pop: 4);
                     break;
                 case GameEventType.EnemyKilled:
-                    floats.Spawn("+" + KoreanNumberFormatter.Format(e.Amount) + "원", EnemyHead + new Vector2(0, 30), Ui.WonColor, 10,
-                        life: 1.0f, rise: 10f);
+                    // 얻은 원은 엽전이 위 원 칸으로 날아가 칸 옆에 증가량으로 뜬다 (RewardFx·HudView). 획득 숫자는 HUD 한 곳에만
                     StartDying();
                     break;
                 case GameEventType.LevelUp:

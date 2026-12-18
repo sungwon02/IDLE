@@ -7,22 +7,55 @@ namespace IdleGame.Presentation
 {
     /// <summary>
     /// 맨 위 (UI v1, 05_ui_design.md): 왼쪽은 용사 초상화·레벨 배지·이름·경험치 막대, 오른쪽은 원·루비 재화 칸.
-    /// 글씨는 4단계 크기(10·12·14·18, 05 §2)만 쓴다. 왼쪽 끝은 6px 선 (목표 줄·칩·스탯 줄과 맞춤).
+    /// 글씨는 4단계 크기(10·12·14·18, 05 §2.1)만 쓴다. 왼쪽 끝은 6px 선 (목표 줄·칩·스탯 줄과 맞춤).
+    /// 획득 연출 (비평 5번): 날아간 재화가 칸에 닿으면(Arrive) 칸이 1px 튀고, 칸 왼쪽에 증가량이 뜨고, 숫자가 0.3초 동안 올라간다.
+    /// 레벨 업 때는 Lv 배지가 2px 튀고 경험치 막대가 잠깐 흰색이 된다.
     /// </summary>
     public sealed class HudView
     {
         const float PillWidth = 118;
         const float PillHeight = 22;
+        const float BounceTime = 0.08f;
+        const float GainLife = 0.8f;
+        const float GainMerge = 0.6f;
+        const float GainRise = 4f;
+        const float BadgeBounceTime = 0.12f;
+        const float ExpFlashTime = 0.1f;
+
+        static readonly Color ExpColor = new Color32(96, 206, 255, 255);
+        static readonly Color GainColor = new Color32(140, 240, 140, 255);
+
+        /// <summary>재화 칸 하나 (원 또는 루비).</summary>
+        sealed class Slot
+        {
+            public bool Ruby;
+            public RectTransform Pill;
+            public Vector2 PillPos;
+            public RectTransform Icon;
+            public Text Value;
+            public readonly TweenCounter Counter = new TweenCounter();
+            public Text Gain;
+            public Outline GainOutline;
+            public Vector2 GainPos;
+            public float GainAge = -1f;
+            public double GainSum;
+            public float Bounce;
+            public bool Up;
+        }
 
         static Sprite face;
 
         readonly GameSession session;
         readonly Text level;
+        readonly RectTransform badge;
+        readonly Vector2 badgePos;
         readonly Text expText;
         readonly Bar exp;
-        readonly Text won;
+        readonly Slot won;
         readonly Text wonMax;
-        readonly Text ruby;
+        readonly Slot ruby;
+        float badgeBounce;
+        float expFlash;
 
         public HudView(GameSession session, RectTransform parent, float width)
         {
@@ -36,9 +69,10 @@ namespace IdleGame.Presentation
             var frame = UiSkin.Icon(bar, "PortraitFrame", "portrait_frame");
             Ui.TopLeft(frame.rectTransform, 6, 2, 44, 44);
 
-            var badge = UiSkin.Frame(bar, "LevelBadge", "chip_on");
-            Ui.TopLeft(badge.rectTransform, 8, 40, 40, 16);
-            level = Ui.Label(badge.rectTransform, "Level", 10, new Color32(58, 32, 14, 255), TextAnchor.MiddleCenter, bold: true, shadow: false);
+            var badgeImg = UiSkin.Frame(bar, "LevelBadge", "chip_on");
+            badge = Ui.TopLeft(badgeImg.rectTransform, 8, 40, 40, 16);
+            badgePos = badge.anchoredPosition;
+            level = Ui.Label(badge, "Level", 10, new Color32(58, 32, 14, 255), TextAnchor.MiddleCenter, bold: true, shadow: false);
             Ui.Stretch(level.rectTransform, 0, 0, 0, 1);
 
             float infoX = 56;
@@ -46,31 +80,47 @@ namespace IdleGame.Presentation
             var name = Ui.Label(bar, "Name", 14, Ui.Text, bold: true);
             Ui.TopLeft(name.rectTransform, infoX, 5, infoW, 18);
             name.text = "용사";
-            exp = new Bar(bar, "Exp", new Color32(96, 206, 255, 255));
+            exp = new Bar(bar, "Exp", ExpColor);
             Ui.TopLeft(exp.Root, infoX, 26, infoW, 8);
             expText = Ui.Label(bar, "ExpText", 10, Ui.SubText);
             Ui.TopLeft(expText.rectTransform, infoX, 36, infoW, 13);
 
             // 재화 칸 (위: 원, 아래: 루비)
-            won = Pill(bar, "Won", "ico_coin", 6, Ui.WonColor);
-            wonMax = Ui.Label(won.transform.parent, "Max", 10, new Color32(255, 120, 90, 255), TextAnchor.UpperLeft, bold: true);
+            won = MakeSlot(bar, "Won", "ico_coin", 6, Ui.WonColor, width, false);
+            wonMax = Ui.Label(won.Pill, "Max", 10, new Color32(255, 120, 90, 255), TextAnchor.UpperLeft, bold: true);
             Ui.TopLeft(wonMax.rectTransform, 19, -2, 30, 12);
-            ruby = Pill(bar, "Ruby", "ico_ruby", 32, Ui.RubyColor);
+            ruby = MakeSlot(bar, "Ruby", "ico_ruby", 32, Ui.RubyColor, width, true);
         }
 
-        static Text Pill(RectTransform parent, string name, string icon, float y, Color color)
+        /// <summary>원 칸 엽전 아이콘 (날아가는 엽전의 목적지).</summary>
+        public RectTransform WonIcon => won.Icon;
+
+        /// <summary>루비 칸 루비 아이콘.</summary>
+        public RectTransform RubyIcon => ruby.Icon;
+
+        static Slot MakeSlot(RectTransform parent, string name, string icon, float y, Color color, float width, bool isRuby)
         {
+            var s = new Slot { Ruby = isRuby };
             var pill = UiSkin.Frame(parent, name + "Pill", "pill");
-            Ui.TopRight(pill.rectTransform, 6, y, PillWidth, PillHeight);
-            var ico = UiSkin.Icon(pill.rectTransform, "Icon", icon);
-            var irt = ico.rectTransform;
-            irt.anchorMin = irt.anchorMax = new Vector2(0, 0.5f);
-            irt.pivot = new Vector2(0, 0.5f);
-            irt.anchoredPosition = new Vector2(2, 0);
-            var text = Ui.Label(pill.rectTransform, name, 14, color, TextAnchor.MiddleRight, bold: true);
-            Ui.Stretch(text.rectTransform, 20, 0, 7, 1);
-            text.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.75f);
-            return text;
+            s.Pill = Ui.TopRight(pill.rectTransform, 6, y, PillWidth, PillHeight);
+            s.PillPos = s.Pill.anchoredPosition;
+            var ico = UiSkin.Icon(s.Pill, "Icon", icon);
+            s.Icon = ico.rectTransform;
+            s.Icon.anchorMin = s.Icon.anchorMax = new Vector2(0, 0.5f);
+            s.Icon.pivot = new Vector2(0, 0.5f);
+            s.Icon.anchoredPosition = new Vector2(2, 0);
+            s.Value = Ui.Label(s.Pill, name, 14, color, TextAnchor.MiddleRight, bold: true);
+            Ui.Stretch(s.Value.rectTransform, 20, 0, 7, 1);
+            s.Value.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.75f);
+
+            // 증가량: 칸 왼쪽 바깥 (칸 왼쪽 끝 -3px에 오른쪽 정렬, 칸 세로 가운데). 이 자리는 이름·경험치 막대와 겹치지 않는다
+            s.Gain = Ui.Label(parent, name + "Gain", 10, GainColor, TextAnchor.MiddleRight, bold: true, shadow: false);
+            float pillLeft = width - 6 - PillWidth;
+            Ui.TopLeft(s.Gain.rectTransform, pillLeft - 3 - 120, y, 120, PillHeight);
+            s.GainPos = s.Gain.rectTransform.anchoredPosition;
+            s.GainOutline = Ui.AddOutline(s.Gain);
+            s.Gain.gameObject.SetActive(false);
+            return s;
         }
 
         /// <summary>용사 시트 대기 첫 프레임에서 얼굴 36×36을 잘라 쓴다 (그림을 늘리지 않음).</summary>
@@ -87,17 +137,107 @@ namespace IdleGame.Presentation
             return face;
         }
 
+        /// <summary>
+        /// 날아간 재화의 첫 개가 칸에 닿았다 (RewardFx): 칸을 1px 튀기고, 칸 왼쪽에 증가량을 띄우고, 기다리던 숫자를 올린다.
+        /// 0.6초 안에 또 벌면 같은 글씨에 더하고 다시 띄운다.
+        /// </summary>
+        public void Arrive(bool isRuby, double amount)
+        {
+            var s = isRuby ? ruby : won;
+            s.Bounce = BounceTime;
+            s.GainSum = s.GainAge >= 0f && s.GainAge < GainMerge ? s.GainSum + amount : amount;
+            s.GainAge = 0f;
+            Ui.SetText(s.Gain, isRuby ? "+" + s.GainSum.ToString("#,0") : "+" + KoreanNumberFormatter.Format(s.GainSum) + "원");
+            s.Gain.gameObject.SetActive(true);
+            PlaceGain(s, 0f);
+            s.Counter.Release();
+        }
+
+        public void Handle(GameEvent e)
+        {
+            if (e.Type != GameEventType.LevelUp) return;
+            badgeBounce = BadgeBounceTime;
+            expFlash = ExpFlashTime;
+            badge.anchoredPosition = badgePos + new Vector2(0, 2);
+            // 번쩍이는 0.1초 동안은 막대를 가득 찬 흰색으로 (레벨 업 직후 남은 경험치는 0에 가까워 채움이 거의 없으므로)
+            exp.Set(1);
+            exp.SetColor(Color.white);
+        }
+
+        /// <summary>매 프레임: 숫자 올리기, 칸 튀기, 증가량 글씨, Lv 배지·경험치 막대.</summary>
+        public void Tick(float dt)
+        {
+            TickSlot(won, dt);
+            TickSlot(ruby, dt);
+            if (badgeBounce > 0f)
+            {
+                badgeBounce -= dt;
+                if (badgeBounce <= 0f) badge.anchoredPosition = badgePos;
+            }
+            if (expFlash > 0f)
+            {
+                expFlash -= dt;
+                if (expFlash <= 0f)
+                {
+                    exp.SetColor(ExpColor);
+                    var p = session.Player;
+                    exp.Set(p.Exp / Leveling.ExpNeed(session.Config, p.Level));
+                }
+            }
+        }
+
+        static void TickSlot(Slot s, float dt)
+        {
+            if (s.Counter.Tick(dt)) Ui.SetText(s.Value, Format(s));
+            if (s.Bounce > 0f) s.Bounce -= dt;
+            bool up = s.Bounce > 0f;
+            if (up != s.Up)
+            {
+                s.Up = up;
+                s.Pill.anchoredPosition = s.PillPos + new Vector2(0, up ? 1 : 0);
+            }
+            if (s.GainAge < 0f) return;
+            s.GainAge += dt;
+            float t = s.GainAge / GainLife;
+            if (t >= 1f)
+            {
+                s.GainAge = -1f;
+                s.Gain.gameObject.SetActive(false);
+                return;
+            }
+            PlaceGain(s, t);
+        }
+
+        /// <summary>증가량 글씨: 4px 떠오르며 0.8초에 사라진다 (뒤 40%에서 흐려짐).</summary>
+        static void PlaceGain(Slot s, float t)
+        {
+            s.Gain.rectTransform.anchoredPosition = s.GainPos + new Vector2(0, Mathf.Round(GainRise * t));
+            float a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+            var c = GainColor;
+            c.a = a;
+            s.Gain.color = c;
+            s.GainOutline.effectColor = new Color(0.07f, 0.04f, 0.1f, 0.85f * a);
+        }
+
+        static string Format(Slot s)
+        {
+            double v = System.Math.Floor(s.Counter.Shown);
+            return s.Ruby ? v.ToString("#,0") : KoreanNumberFormatter.Format(v);
+        }
+
         public void Refresh()
         {
             var p = session.Player;
             Ui.SetText(level, "Lv." + p.Level);
             double need = Leveling.ExpNeed(session.Config, p.Level);
-            exp.Set(p.Exp / need);
+            if (expFlash <= 0f) exp.Set(p.Exp / need);   // 레벨 업 번쩍임 동안은 가득 찬 막대를 둔다
             Ui.SetText(expText, "EXP " + KoreanNumberFormatter.Percent(p.Exp / need));
             var w = p.Wallet.Won;
-            Ui.SetText(won, w.ToShort());
+            won.Counter.SetTarget(w.Value);
+            Ui.SetText(won.Value, Format(won));
             Ui.SetText(wonMax, w.IsMax ? "MAX" : "");
-            Ui.SetText(ruby, p.Wallet.Ruby.ToString("#,0"));
+            ruby.Counter.SetTarget(p.Wallet.Ruby);
+            Ui.SetText(ruby.Value, Format(ruby));
         }
     }
 
@@ -105,16 +245,23 @@ namespace IdleGame.Presentation
     /// 전투 영역 위에 겹치는 UI (UI v1): 가운데 스테이지 명판과 진행 막대(보스 해골), 보스 체력 막대,
     /// 오른쪽 "도전" 버튼과 바로 아래 "자동 도전" 칩, 용사·적 머리 위 체력 막대.
     /// 전투 화면 위 글씨는 막대·판·버튼 안에만 두고 어두운 외곽선을 붙인다 (하늘·배경 그림 위에 그대로 뜬 글씨는 배경에 따라 안 읽힌다).
+    /// 보스전 (비평 3번): 진행 막대가 남은 시간 막대가 되고 왼쪽에 시계, 10초 이하면 0.25초마다 깜박인다 (빨강은 체력 전용).
+    /// 보스 체력 막대는 16px에 보스 해골을 겹치고, 막대 안 왼쪽에 이름·오른쪽에 체력, 깎인 양은 잠깐 밝은 잔상으로 남는다.
     /// </summary>
     public sealed class BattleOverlay
     {
+        const float UrgentSeconds = 10f;
+        const float BlinkPeriod = 0.25f;
+
         static readonly Color ChipOnText = new Color32(58, 32, 14, 255);
         static readonly Color BarGold = new Color32(255, 200, 80, 255);
         static readonly Color BarOrange = new Color32(255, 140, 90, 255);
+        static readonly Color BarApricot = new Color32(255, 224, 190, 255);
         static readonly Color BarGray = new Color32(150, 160, 180, 255);
         static readonly Color HpHigh = new Color32(96, 224, 112, 255);
         static readonly Color HpMid = new Color32(255, 200, 80, 255);
         static readonly Color HpLow = new Color32(232, 64, 72, 255);
+        static readonly Color HpTrail = new Color32(255, 226, 150, 255);
 
         readonly GameSession session;
         readonly BattleView view;
@@ -124,7 +271,10 @@ namespace IdleGame.Presentation
         readonly Text progressText;
         readonly Bar progress;
         readonly Image skull;
+        readonly Image clock;
         readonly Bar bossHp;
+        readonly Image bossIcon;
+        readonly Text bossName;
         readonly Text bossHpText;
         readonly Ui.ButtonParts bossButton;
         readonly Image bossButtonIcon;
@@ -160,14 +310,25 @@ namespace IdleGame.Presentation
             Ui.AddOutline(progressText);
             skull = UiSkin.Icon(battleArea, "Skull", "ico_boss");
             Ui.TopLeft(skull.rectTransform, barX + barW - 6, 29, 24, 24);
+            // 보스전에서만: 진행 막대 왼쪽 시계 (막대가 남은 시간이라는 표시)
+            clock = UiSkin.Icon(battleArea, "Clock", "ico_clock");
+            Ui.TopLeft(clock.rectTransform, barX - 15, 35, 12, 12);
+            clock.enabled = false;
 
-            // 보스 체력 (보스전에서만): 보스 이름과 남은 체력을 막대 안에. 진행 막대와 같은 14px,
-            // 오른쪽 끝은 자동 도전 칩과 8px 떼고 좌우 여백을 같게 (붙어서 한 덩어리로 보이지 않게)
+            // 보스 체력 (보스전에서만): 16px, 오른쪽 끝은 자동 도전 칩과 8px 떼고 좌우 여백을 같게.
+            // 왼쪽 끝에 보스 해골을 겹치고, 막대 안 왼쪽에 이름, 오른쪽에 남은 체력
             bossHp = new Bar(battleArea, "BossHp", HpLow);
-            Ui.TopLeft(bossHp.Root, 66, 61, width - 132, 14);
-            bossHpText = Ui.Label(bossHp.Root, "Text", 10, Color.white, TextAnchor.MiddleCenter, bold: true, shadow: false);
-            Ui.Stretch(bossHpText.rectTransform, 0, 0, 0, 1);
+            Ui.TopLeft(bossHp.Root, 66, 56, width - 132, 16);
+            bossName = Ui.Label(bossHp.Root, "Name", 10, Color.white, TextAnchor.MiddleLeft, bold: true, shadow: false);
+            Ui.Stretch(bossName.rectTransform, 10, 0, 6, 1);
+            Ui.AddOutline(bossName);
+            bossHpText = Ui.Label(bossHp.Root, "Text", 10, Color.white, TextAnchor.MiddleRight, bold: true, shadow: false);
+            Ui.Stretch(bossHpText.rectTransform, 10, 0, 6, 1);
             Ui.AddOutline(bossHpText);
+            bossHp.EnableTrail(HpTrail);
+            bossIcon = UiSkin.Icon(battleArea, "BossHpIcon", "ico_boss");
+            Ui.TopLeft(bossIcon.rectTransform, 48, 52, 24, 24);
+            bossIcon.enabled = false;
 
             // 오른쪽: 보스 도전
             bossButton = UiSkin.Button(battleArea, "BossButton", "btn_red", "도전", () => session.RequestBoss(), 10);
@@ -225,14 +386,15 @@ namespace IdleGame.Presentation
             Ui.SetText(stage, $"<color=#FFD148>{StageMath.Label(cfg, p.CurrentStage)}</color>  {chapters.Get(chapter).name}");
 
             // 진행 막대 안 글씨: 평소 처치 수, 다 채웠는데 자동이 꺼져 있으면 "도전 가능!", 보스전에서는 남은 시간
+            // (보스전 막대 색·깜박임은 매 프레임 RefreshBars에서)
             if (bossFight)
             {
                 Ui.SetText(progressText, $"{b.BossTimeLeft:0.0}초");
-                progress.SetColor(BarOrange);
             }
             else if (b.BossEngaged)
             {
-                Ui.SetText(progressText, "보스 등장!");
+                // 보스가 오는 중: 알림은 배너("보스 등장! 이름")가 맡고 막대는 주황으로만 (같은 말이 두 곳에 나오지 않게)
+                Ui.SetText(progressText, "");
                 progress.Set(1);
                 progress.SetColor(BarOrange);
             }
@@ -258,8 +420,8 @@ namespace IdleGame.Presentation
 
             if (bossFight)
             {
-                Ui.SetText(bossHpText,
-                    $"{view.EnemyName}  {KoreanNumberFormatter.Format(b.Enemy.Hp)} / {KoreanNumberFormatter.Format(b.Enemy.MaxHp)}");
+                Ui.SetText(bossName, view.EnemyName);
+                Ui.SetText(bossHpText, $"{KoreanNumberFormatter.Format(b.Enemy.Hp)} / {KoreanNumberFormatter.Format(b.Enemy.MaxHp)}");
             }
 
             bool auto = p.AutoBoss;
@@ -279,9 +441,34 @@ namespace IdleGame.Presentation
 
         void RefreshBars(Battle b, bool bossFight)
         {
-            if (bossFight) progress.Set(b.BossTimeLeft / session.Config.Boss.TimeLimit);
+            // 보스전: 진행 막대 = 남은 시간. 10초 이하면 0.25초마다 채움을 주황 ↔ 살구로 바꾸고 시계도 보였다 숨었다 (단색 교체, 반투명 없음)
+            if (bossFight)
+            {
+                progress.Set(b.BossTimeLeft / session.Config.Boss.TimeLimit);
+                bool urgent = b.BossTimeLeft <= UrgentSeconds;
+                bool blinkOn = ((int)(Time.unscaledTime / BlinkPeriod) & 1) == 0;
+                progress.SetColor(urgent && !blinkOn ? BarApricot : BarOrange);
+                bool showClock = !urgent || blinkOn;
+                if (clock.enabled != showClock) clock.enabled = showClock;
+            }
+            else if (clock.enabled)
+            {
+                clock.enabled = false;
+            }
+            // 보스전에는 막대 끝 해골을 숨긴다 (바로 아래 보스 체력 막대 해골과 겹쳐 읽히지 않게): 남은 시간 글씨는 막대 가운데로
+            if (skull.enabled == bossFight)
+            {
+                skull.enabled = !bossFight;
+                Ui.Stretch(progressText.rectTransform, 6, 0, bossFight ? 6 : 20, 1);
+            }
+
             bossHp.SetActive(bossFight);
-            if (bossFight) bossHp.Set(b.Enemy.Hp / b.Enemy.MaxHp);
+            if (bossIcon.enabled != bossFight) bossIcon.enabled = bossFight;
+            if (bossFight)
+            {
+                bossHp.Set(b.Enemy.Hp / b.Enemy.MaxHp);
+                bossHp.Tick(Time.deltaTime);
+            }
 
             // 용사 체력 (머리 위): 절반 이상 초록, 4분의 1 이상 노랑, 그 아래 빨강
             var head = view.HeroHead;
