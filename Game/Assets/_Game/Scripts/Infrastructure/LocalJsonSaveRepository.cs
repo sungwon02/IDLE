@@ -254,7 +254,9 @@ namespace IdleGame.Infrastructure
         /// <summary>옛 버전 저장을 지금 버전으로 바꾼다. 버전을 올릴 때 여기에 단계별 변환을 추가한다.</summary>
         static void Migrate(JObject payload, int fromVersion)
         {
-            // 지금은 버전 1뿐이라 할 일이 없다.
+            // v1 → v2 (2단계): 장비가 새로 생겼다. v1에는 장비가 없으므로 빈 장비로 둔다 (equipment 칸이 없으면 기본값).
+            var eq = payload["equipment"];
+            if (fromVersion < 2 && (eq == null || eq.Type == JTokenType.Null)) payload["equipment"] = new JObject();
             payload["saveVersion"] = SaveData.CurrentVersion;
         }
 

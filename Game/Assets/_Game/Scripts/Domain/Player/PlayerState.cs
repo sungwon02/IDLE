@@ -21,6 +21,9 @@ namespace IdleGame.Domain
         public bool Farming;
         public bool AutoBoss = true;
 
+        /// <summary>가진 장비·장착·뽑기 천장 (2단계, D77).</summary>
+        public readonly Inventory Equipment = new Inventory();
+
         public static PlayerState NewGame(BalanceConfig cfg, DateTime utc)
         {
             var p = new PlayerState();
@@ -68,6 +71,23 @@ namespace IdleGame.Domain
             if (amount <= 0) return;
             RubyFree += amount;
             Append(utc, "rubyFree", amount, reason);
+        }
+
+        /// <summary>
+        /// 루비를 쓴다. 📝 무상 루비를 먼저 쓰고 모자라면 유상 루비 (유상 잔액은 환불 대상이라 오래 남게).
+        /// 쓴 무상·유상을 따로 기록한다 (§3.3). 모자라면 아무것도 쓰지 않고 false.
+        /// </summary>
+        public bool TrySpendRuby(long cost, string reason, DateTime utc)
+        {
+            if (cost <= 0) return true;
+            if (Ruby < cost) return false;
+            long free = Math.Min(RubyFree, cost);
+            long paid = cost - free;
+            RubyFree -= free;
+            RubyPaid -= paid;
+            if (free > 0) Append(utc, "rubyFree", -free, reason);
+            if (paid > 0) Append(utc, "rubyPaid", -paid, reason);
+            return true;
         }
 
         public void Restore(Won won, long rubyFree, long rubyPaid, IEnumerable<WalletLogEntry> entries)

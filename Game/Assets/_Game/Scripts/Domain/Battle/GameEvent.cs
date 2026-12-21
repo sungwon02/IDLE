@@ -28,6 +28,24 @@ namespace IdleGame.Domain
         StatUpgraded,
         /// <summary>SP 사용. Int = SpStatId, Amount = 쓴 SP.</summary>
         SpSpent,
+        /// <summary>장비 획득 (뽑기·드롭·합성). Int = 장비 번호, Amount = 개수, Flag = 처음 얻어 도감에 새로 등록됨, Amount2 = 얻은 곳 (EquipmentSource).</summary>
+        EquipmentGained,
+        /// <summary>장비 뽑기. Int = 뽑은 횟수, Amount = 쓴 루비, Flag = 이번에 천장이 터짐.</summary>
+        GachaPulled,
+        /// <summary>장비 강화. Int = 장비 번호, Amount = 올린 횟수.</summary>
+        EquipmentEnhanced,
+        /// <summary>장착. Int = 장비 번호.</summary>
+        EquipmentEquipped,
+        /// <summary>합성. Int = 재료 장비 번호, Amount = 만든 위 단계 개수.</summary>
+        EquipmentSynthesized,
+    }
+
+    /// <summary>장비를 얻은 곳 (EquipmentGained.Amount2).</summary>
+    public enum EquipmentSource
+    {
+        Gacha,
+        Drop,
+        Synthesis,
     }
 
     public enum BossFailReason
@@ -70,6 +88,18 @@ namespace IdleGame.Domain
         public static GameEvent StageRestarted(int stage) => new GameEvent(GameEventType.StageRestarted, value: stage);
         public static GameEvent StatUpgraded(StatId id, int count) => new GameEvent(GameEventType.StatUpgraded, count, value: (int)id);
         public static GameEvent SpSpent(SpStatId id, int count) => new GameEvent(GameEventType.SpSpent, count, value: (int)id);
+
+        public static GameEvent EquipmentGained(int index, int count, bool isNew, EquipmentSource source) =>
+            new GameEvent(GameEventType.EquipmentGained, count, (int)source, isNew, index);
+
+        public static GameEvent GachaPulled(int pulls, long ruby, bool pityHit) =>
+            new GameEvent(GameEventType.GachaPulled, ruby, flag: pityHit, value: pulls);
+
+        public static GameEvent EquipmentEnhanced(int index, int count) => new GameEvent(GameEventType.EquipmentEnhanced, count, value: index);
+        public static GameEvent EquipmentEquipped(int index) => new GameEvent(GameEventType.EquipmentEquipped, value: index);
+
+        public static GameEvent EquipmentSynthesized(int from, int made) =>
+            new GameEvent(GameEventType.EquipmentSynthesized, made, value: from);
 
         public override string ToString() => $"{Type}(amount={Amount}, amount2={Amount2}, flag={Flag}, int={Int})";
     }

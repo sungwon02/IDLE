@@ -6,12 +6,13 @@ using IdleGame.Core;
 namespace IdleGame.Domain
 {
     /// <summary>
-    /// 저장 파일 내용 (02_tech_design §3.3, 1단계 범위). 원은 문자열로 저장한다 (§3.4).
-    /// 필드를 바꾸면 SaveVersion을 올리고 변환 함수를 추가한다.
+    /// 저장 파일 내용 (02_tech_design §3.3). 원은 문자열로 저장한다 (§3.4).
+    /// 필드를 바꾸면 SaveVersion을 올리고 변환 함수(LocalJsonSaveRepository.Migrate)를 추가한다.
+    /// v1: 1단계. v2 (2단계, 2026-12-22): 장비(가진 장비·강화·도감·장착·뽑기 천장) 추가 — v1 저장은 빈 장비로 읽는다.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int SaveVersion = CurrentVersion;
         public string LastSavedUtc;
@@ -21,6 +22,23 @@ namespace IdleGame.Domain
         public Dictionary<string, int> SpStats = new Dictionary<string, int>();
         public StageSave Stage = new StageSave();
         public List<WalletLogSave> WalletLog = new List<WalletLogSave>();
+        public EquipmentSave Equipment = new EquipmentSave();
+    }
+
+    /// <summary>장비 (v2). 장비는 이름(id, 예: "weapon.rare.3")으로 저장해 번호 순서가 바뀌어도 깨지지 않게 한다.</summary>
+    public sealed class EquipmentSave
+    {
+        public Dictionary<string, ItemSave> Items = new Dictionary<string, ItemSave>();
+        public string Weapon;
+        public string Armor;
+        public int GachaPity;
+    }
+
+    public sealed class ItemSave
+    {
+        public int Count;
+        public int Level;
+        public bool Registered;
     }
 
     public sealed class WalletSave
@@ -106,7 +124,39 @@ namespace IdleGame.Domain
                     Utc = FormatUtc(e.Utc), Currency = e.Currency, Delta = e.Delta, Reason = e.Reason,
                 });
             }
+
+            var inv = p.Equipment;
+            for (int i = 0; i < EquipmentCatalog.Count; i++)
+            {
+                if (!inv.Registered[i] && inv.Count[i] == 0 && inv.Level[i] == 0) continue;
+                d.Equipment.Items[EquipmentCatalog.Id(i)] = new ItemSave { Count = inv.Count[i], Level = inv.Level[i], Registered = inv.Registered[i] };
+            }
+            d.Equipment.Weapon = IdOrNull(inv.Equipped(EquipSlot.Weapon));
+            d.Equipment.Armor = IdOrNull(inv.Equipped(EquipSlot.Armor));
+            d.Equipment.GachaPity = inv.GachaPity;
             return d;
+        }
+
+        static string IdOrNull(int index) => index >= 0 ? EquipmentCatalog.Id(index) : null;
+
+        /// <summary>장비를 되살린다. 모르는 이름은 건너뛰고, 수량·레벨·천장 횟수는 범위 안으로 바로잡는다.</summary>
+        static void RestoreEquipment(EquipmentSave e, BalanceConfig cfg, Inventory inv)
+        {
+            if (e == null) return;
+            if (e.Items != null)
+            {
+                foreach (var kv in e.Items)
+                {
+                    if (kv.Value == null || !EquipmentCatalog.TryParse(kv.Key, out int i)) continue;
+                    inv.Count[i] = Math.Max(0, kv.Value.Count);
+                    inv.Level[i] = Math.Max(0, Math.Min(kv.Value.Level, cfg.Equipment.MaxLevel));
+                    inv.Registered[i] = kv.Value.Registered || inv.Count[i] > 0;   // 가진 장비는 등록된 것
+                }
+            }
+            inv.RestoreEquipped(EquipSlot.Weapon, EquipmentCatalog.TryParse(e.Weapon, out int w) ? w : -1);
+            inv.RestoreEquipped(EquipSlot.Armor, EquipmentCatalog.TryParse(e.Armor, out int a) ? a : -1);
+            int pity = cfg.Equipment.Gacha.PityCount;
+            inv.GachaPity = Math.Max(0, pity > 0 ? Math.Min(e.GachaPity, pity - 1) : e.GachaPity);
         }
 
         public static PlayerState FromSave(SaveData d, BalanceConfig cfg)
@@ -154,6 +204,7 @@ namespace IdleGame.Domain
             p.CurrentStage = Math.Max(1, Math.Min(s.Current, p.HighestCleared + 1));
             p.Farming = s.Farming;
             p.AutoBoss = s.AutoBoss;
+            RestoreEquipment(d.Equipment, cfg, p.Equipment);
             return p;
         }
 
