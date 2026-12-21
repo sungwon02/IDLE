@@ -1,0 +1,104 @@
+using IdleGame.Core;
+using IdleGame.Domain;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace IdleGame.Presentation
+{
+    /// <summary>
+    /// 장비 표시 공통 (2단계 화면): 등급 색, 임시 아이콘, 짧은 이름, 장비 칸(아이콘 칸 + 등급 색 띠 + 이름 + NEW).
+    /// 장비 그림(아이콘 48종, D78)이 생기기 전까지 무기는 칼, 방어구는 투구 아이콘을 쓰고 등급은 색 띠로 구분한다.
+    /// </summary>
+    public static class EquipView
+    {
+        static readonly Color[] GradeColors =
+        {
+            new Color32(190, 195, 210, 255),   // 일반
+            new Color32(110, 210, 120, 255),   // 희귀
+            new Color32(100, 170, 255, 255),   // 에픽
+            new Color32(190, 120, 255, 255),   // 유니크
+            new Color32(255, 200, 70, 255),    // 레전더리
+            new Color32(255, 110, 110, 255),   // 초월
+        };
+
+        public static Color GradeColor(int grade) => GradeColors[Mathf.Clamp(grade, 0, GradeColors.Length - 1)];
+
+        public static string GradeHex(int grade) => "#" + ColorUtility.ToHtmlStringRGB(GradeColor(grade));
+
+        /// <summary>임시 아이콘 (장비 그림 전까지).</summary>
+        public static string IconOf(int index) => EquipmentCatalog.SlotOf(index) == EquipSlot.Weapon ? "ico_stat_atk" : "ico_tab_equip";
+
+        /// <summary>"희귀 3" (등급 + 단계).</summary>
+        public static string ShortName(int index) =>
+            EquipmentCatalog.GradeNames[EquipmentCatalog.GradeOf(index)] + " " + EquipmentCatalog.StepOf(index);
+
+        /// <summary>"공격력" 또는 "체력" (장비가 올리는 스탯).</summary>
+        public static string StatName(int index) => EquipmentCatalog.SlotOf(index) == EquipSlot.Weapon ? "공격력" : "체력";
+
+        public static string Percent(double ratio) => KoreanNumberFormatter.Percent(ratio);
+    }
+
+    /// <summary>장비 칸 하나: 아이콘 칸(slot) + 아래 등급 색 띠 2px + 아래 이름 + 오른쪽 위 NEW 표시.</summary>
+    public sealed class ItemCell
+    {
+        public readonly RectTransform Root;
+        readonly Image frame;
+        readonly Image icon;
+        readonly Image band;
+        readonly Text label;
+        readonly Image newBadge;
+        readonly Text unknown;
+
+        public ItemCell(Transform parent, string name, float slotSize, bool withLabel)
+        {
+            Root = Ui.Rect(parent, name);
+            frame = UiSkin.Frame(Root, "Slot", "slot");
+            Ui.TopLeft(frame.rectTransform, 0, 0, slotSize, slotSize);
+            icon = UiSkin.Icon(frame.rectTransform, "Icon", "ico_stat_atk");
+            var irt = icon.rectTransform;
+            irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
+            irt.pivot = new Vector2(0.5f, 0.5f);
+            irt.anchoredPosition = Vector2.zero;
+            band = Ui.Box(frame.rectTransform, "Band", Color.white);
+            Ui.BottomLeft(band.rectTransform, 3, 3, slotSize - 6, 2);
+            unknown = Ui.Label(frame.rectTransform, "Unknown", 14, Ui.SubText, TextAnchor.MiddleCenter, bold: true);
+            Ui.Stretch(unknown.rectTransform);
+            unknown.text = "?";
+            newBadge = UiSkin.Icon(frame.rectTransform, "New", "badge");
+            var nrt = newBadge.rectTransform;
+            nrt.anchorMin = nrt.anchorMax = new Vector2(1, 1);
+            nrt.pivot = new Vector2(0.5f, 0.5f);
+            nrt.anchoredPosition = new Vector2(-3, -3);
+            if (withLabel)
+            {
+                label = Ui.Label(Root, "Name", 10, Ui.Text, TextAnchor.MiddleCenter, bold: true);
+                Ui.TopLeft(label.rectTransform, -8, slotSize + 1, slotSize + 16, 13);
+            }
+        }
+
+        /// <param name="known">도감에 등록됐는지 (모르면 "?")</param>
+        public void Set(int index, bool known, bool isNew)
+        {
+            int grade = EquipmentCatalog.GradeOf(index);
+            icon.enabled = known;
+            unknown.enabled = !known;
+            if (known)
+            {
+                icon.sprite = UiSkin.Get(EquipView.IconOf(index));
+                icon.rectTransform.sizeDelta = new Vector2(icon.sprite.rect.width, icon.sprite.rect.height);
+            }
+            band.color = known ? EquipView.GradeColor(grade) : new Color32(60, 66, 84, 255);
+            newBadge.enabled = isNew;
+            if (label != null)
+            {
+                Ui.SetText(label, EquipView.ShortName(index));
+                label.color = known ? EquipView.GradeColor(grade) : Ui.SubText;
+            }
+        }
+
+        public void SetActive(bool on)
+        {
+            if (Root.gameObject.activeSelf != on) Root.gameObject.SetActive(on);
+        }
+    }
+}

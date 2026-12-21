@@ -43,6 +43,11 @@ namespace IdleGame.Presentation
         GoalBar goal;
         BottomTabBar tabs;
         RewardFx fx;
+        EquipmentPanel equip;
+        GachaPanel gacha;
+        CollectionPanel book;
+        RectTransform[] tabAreas;
+        int currentTab = BottomTabBar.Grow;
         DevPanel dev;
         FloatingTexts floats;
         Banner banner;
@@ -152,7 +157,7 @@ namespace IdleGame.Presentation
                 uiTimer = UiRefreshSeconds;
                 hud.Refresh();
                 goal.Refresh();
-                panel.Refresh();
+                RefreshTab();
                 dev?.Refresh();
             }
 
@@ -268,8 +273,17 @@ namespace IdleGame.Presentation
             hud = new HudView(session, hudArea, safeW);
             overlay = new BattleOverlay(session, battle, chapters, banner, battleArea, worldLayer, safeW);
             goal = new GoalBar(session, goalArea, safeW);
-            panel = new UpgradePanel(session, panelArea, safeW, panelHeight);
+            // 아래 탭마다 패널 칸 하나 (2단계: 성장·장비·뽑기·도감). 고른 탭의 칸만 켠다
+            tabAreas = new RectTransform[4];
+            string[] tabNames = { "GrowTab", "EquipTab", "GachaTab", "BookTab" };
+            for (int i = 0; i < tabAreas.Length; i++) tabAreas[i] = Ui.Stretch(Ui.Rect(panelArea, tabNames[i]));
+            panel = new UpgradePanel(session, tabAreas[BottomTabBar.Grow], safeW, panelHeight);
+            equip = new EquipmentPanel(session, tabAreas[BottomTabBar.Equip], safeW, panelHeight);
+            gacha = new GachaPanel(session, tabAreas[BottomTabBar.Gacha], safeW, panelHeight);
+            book = new CollectionPanel(session, tabAreas[BottomTabBar.Book], safeW, panelHeight);
             tabs = new BottomTabBar(rootRt, w, layout.SafeLeft, safeW, layout.SafeBottom, banner);
+            tabs.Selected += ShowTab;
+            tabs.Select(currentTab);
             dev = DevPanel.Enabled ? new DevPanel(session, battleArea, safeW, ResetProgress) : null;
             worldLayer.SetAsLastSibling();
             fx = new RewardFx(worldLayer, hud, battle);
@@ -281,6 +295,41 @@ namespace IdleGame.Presentation
             Debug.Log($"[Screen] {layout.PixelWidth}x{layout.PixelHeight} → 배율 {layout.Scale}, 논리 {layout.Width}x{layout.Height}, " +
                       $"안전 영역 위 {layout.SafeTop} 아래 {layout.SafeBottom}");
         }
+
+        /// <summary>아래 탭을 골랐다: 그 탭의 패널 칸만 켜고 바로 그린다.</summary>
+        void ShowTab(int tab)
+        {
+            currentTab = tab;
+            for (int i = 0; i < tabAreas.Length; i++)
+            {
+                bool on = i == tab;
+                if (tabAreas[i].gameObject.activeSelf != on) tabAreas[i].gameObject.SetActive(on);
+            }
+            RefreshTab();
+        }
+
+        /// <summary>보이는 탭의 패널만 글씨를 고친다.</summary>
+        void RefreshTab()
+        {
+            switch (currentTab)
+            {
+                case BottomTabBar.Equip:
+                    equip.Refresh();
+                    break;
+                case BottomTabBar.Gacha:
+                    gacha.Refresh();
+                    break;
+                case BottomTabBar.Book:
+                    book.Refresh();
+                    break;
+                default:
+                    panel.Refresh();
+                    break;
+            }
+        }
+
+        /// <summary>테스트·화면 캡처용: 아래 탭을 고른다.</summary>
+        public void SelectTab(int tab) => tabs?.Select(tab);
 
         static void EnsureEventSystem()
         {

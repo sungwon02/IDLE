@@ -212,6 +212,51 @@ namespace IdleGame.Tests
             rt.Release();
         }
 
+        /// <summary>2단계 탭 화면 (뽑기 10회 결과 · 장비 목록 · 도감)을 찍는다.</summary>
+        [UnityTest]
+        public IEnumerator CaptureStage2Tabs()
+        {
+            string outDir = Environment.GetEnvironmentVariable("IDLE_SCREENSHOT_DIR");
+            if (string.IsNullOrEmpty(outDir))
+            {
+                Assert.Ignore("IDLE_SCREENSHOT_DIR가 없어서 스크린샷을 건너뜀");
+                yield break;
+            }
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var root = UnityEngine.Object.FindFirstObjectByType<GameRoot>();
+            Assert.IsNotNull(root?.Session, "게임 시작 실패");
+            var cam = Camera.main;
+            var rt = new RenderTexture(Width, Height, 24) { filterMode = FilterMode.Point };
+            cam.targetTexture = rt;
+
+            var s = root.Session;
+            s.Player.Wallet.AddRubyFree(3000, "Test", DateTime.UtcNow);
+            s.DevAddWon(50000);
+            root.SelectTab(BottomTabBar.Gacha);
+            yield return null;
+            // 화면의 버튼을 누른 것과 같은 길: 뽑기 패널이 결과를 그리도록 10회 버튼을 직접 누른다
+            var ten = GameObject.Find("Ten")?.GetComponent<UnityEngine.UI.Button>();
+            Assert.IsNotNull(ten, "10회 뽑기 버튼 없음");
+            ten.onClick.Invoke();
+            for (int i = 0; i < 3; i++) yield return null;
+            Save(cam, rt, Path.Combine(outDir, "tab_gacha.png"));
+
+            for (int i = 0; i < 3; i++) s.Gacha(10);   // 합성할 거리를 만든다
+            root.SelectTab(BottomTabBar.Equip);
+            for (int i = 0; i < 3; i++) yield return null;
+            Save(cam, rt, Path.Combine(outDir, "tab_equip.png"));
+
+            root.SelectTab(BottomTabBar.Book);
+            for (int i = 0; i < 3; i++) yield return null;
+            Save(cam, rt, Path.Combine(outDir, "tab_book.png"));
+
+            cam.targetTexture = null;
+            rt.Release();
+        }
+
         static void Save(Camera cam, RenderTexture rt, string path)
         {
             cam.Render();
