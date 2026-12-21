@@ -71,7 +71,7 @@ namespace IdleGame.Presentation
             Ui.Stretch(rates, 4, 2, 4, 2);
             var rt = Ui.Label(rates, "Text", 12, Ui.Text, TextAnchor.UpperLeft);
             Ui.Stretch(rt.rectTransform, 14, 12, 14, 48);
-            rt.text = RatesText(session.Config.Equipment.Gacha);
+            rt.text = RatesText(session.Config.Equipment.Gacha) + DropText(session.Config.Equipment.Drop);
             var close = UiSkin.Button(rates, "Close", "btn_gray", "닫기", () => ShowRates(false), 12);
             Ui.TopLeft(close.Image.rectTransform, Mathf.Floor((width - 8 - 100) / 2), height - 4 - 44, 100, 32);
             rates.gameObject.SetActive(false);
@@ -114,6 +114,23 @@ namespace IdleGame.Presentation
                 sb.Append($"<b>천장</b>: {EquipmentCatalog.GradeNames[g.PityMinGrade]} 이상이 {g.PityCount - 1}번 동안 나오지 않으면\n");
                 sb.Append($"{g.PityCount}번째 뽑기는 {EquipmentCatalog.GradeNames[g.PityMinGrade]} 이상 확정");
             }
+            return sb.ToString();
+        }
+
+        /// <summary>몬스터 드롭 확률 (01 §6.2: 유료 상품은 아니지만 투명성을 위해 함께 보여 줌).</summary>
+        static string DropText(DropDef d)
+        {
+            var sb = new System.Text.StringBuilder("\n\n<b>몬스터 드롭</b>  일반 몬스터 ");
+            sb.Append(Pct(d.MonsterChance)).Append(" · 보스 ").Append(Pct(d.BossChance)).Append("\n<size=10>");
+            bool first = true;
+            for (int i = 0; i < EquipmentCatalog.GradeCount; i++)
+            {
+                if (!(d.GradeRates[i] > 0)) continue;
+                if (!first) sb.Append(" · ");
+                sb.Append(EquipmentCatalog.GradeNames[i]).Append(' ').Append(Pct(d.GradeRates[i]));
+                first = false;
+            }
+            sb.Append("</size>");
             return sb.ToString();
         }
 
