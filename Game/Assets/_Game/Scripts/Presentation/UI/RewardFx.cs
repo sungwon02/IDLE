@@ -46,6 +46,8 @@ namespace IdleGame.Presentation
         readonly System.Random rng = new System.Random();
         readonly Vector3[] corners = new Vector3[4];
         Vector2 lastKill;
+        Batch rubyBatch;
+        int rubyBatchFrame = -1;
 
         /// <param name="layer">월드와 같은 좌표(논리 픽셀, 왼쪽 아래 0)를 쓰는 맨 위 UI 층.</param>
         public RewardFx(RectTransform layer, HudView hud, BattleView view)
@@ -74,12 +76,21 @@ namespace IdleGame.Presentation
                     if (e.Amount > 0) Spawn(false, e.Flag ? 6 : 3, lastKill, e.Amount);
                     break;
                 case GameEventType.RubyGained:
-                    Spawn(true, 3, lastKill, e.Amount);
+                    // 한 프레임에 루비가 여러 번 들어오면(10회 뽑기의 도감 첫 등록 등) 한 묶음으로 날린다 (화면을 루비로 덮지 않게)
+                    if (rubyBatch != null && rubyBatchFrame == Time.frameCount && !rubyBatch.Arrived)
+                    {
+                        rubyBatch.Amount += e.Amount;
+                    }
+                    else
+                    {
+                        rubyBatch = Spawn(true, 3, lastKill, e.Amount);
+                        rubyBatchFrame = Time.frameCount;
+                    }
                     break;
             }
         }
 
-        void Spawn(bool ruby, int count, Vector2 from, double amount)
+        Batch Spawn(bool ruby, int count, Vector2 from, double amount)
         {
             var batch = new Batch { Ruby = ruby, Amount = amount };
             var target = TargetOf(ruby);
@@ -99,6 +110,7 @@ namespace IdleGame.Presentation
                 p.Image.transform.SetAsLastSibling();
                 active.Add(p);
             }
+            return batch;
         }
 
         Piece Take(bool ruby)
