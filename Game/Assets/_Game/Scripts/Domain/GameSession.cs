@@ -43,11 +43,6 @@ namespace IdleGame.Domain
         public ITimeProvider Time { get; }
         public StatSheet Stats { get; private set; }
         public Battle Battle { get; }
-        /// <summary>
-        /// 스탯이 하나라도 오를 때마다 1씩 오른다. 보스에 실패한 뒤 자동 재도전은 이 값이 바뀌었을 때만 한다 (01 §11.1):
-        /// 중복 장비·약한 장비로 바꾸기처럼 스탯이 오르지 않은 일로는 같은(또는 낮은) 전투력으로 다시 도전하지 않게.
-        /// </summary>
-        public int StatsVersion { get; private set; }
         /// <summary>저장할 만한 일(강화, 스테이지 클리어, 레벨업 등)이 생겼다. 저장한 쪽이 false로 돌린다.</summary>
         public bool SaveRequested { get; set; }
 
@@ -405,7 +400,6 @@ namespace IdleGame.Domain
         {
             var before = Stats;
             Stats = StatCalculator.Compute(Config, Player);
-            if (StatCalculator.AnyIncrease(before, Stats)) StatsVersion++;
             Battle.OnStatsChanged(before, Stats);
         }
     }

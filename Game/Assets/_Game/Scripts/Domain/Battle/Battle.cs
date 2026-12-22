@@ -32,8 +32,9 @@ namespace IdleGame.Domain
     /// - 체력 0 → 잠시 뒤 그 스테이지 처음부터 (체력 가득, 처치 수 0). 체력 자연 회복은 없다 (D41).
     /// 시뮬레이터와 다른 점: 치명타는 평균값 대신 확률로 정한다. 시뮬레이터는 "이길 수 있을 때" 보스에 다시 도전하지만
     /// 게임은 그것을 미리 알 수 없으므로 아래 규칙을 쓴다.
-    /// 📝 자동 보스 도전: 켜져 있으면 10마리를 채울 때마다 도전한다. 보스에 실패해 자동 사냥 중일 때는 실패 뒤 강화(원 스탯·SP)를
-    ///    했거나 자동 보스 도전을 다시 켠 경우에만 자동으로 다시 도전한다 (같은 전투력으로 실패를 되풀이하지 않게).
+    /// 📝 자동 보스 도전: 켜져 있으면 10마리를 채울 때마다 도전한다. 보스에 실패해 자동 사냥 중일 때는 실패했을 때보다 스탯이
+    ///    하나라도 올랐거나(원 스탯·SP 강화, 2단계부터 장비) 자동 보스 도전을 다시 켠 경우에만 자동으로 다시 도전한다
+    ///    (같은 전투력으로 실패를 되풀이하지 않게 — 약한 장비로 바꿨다가 되돌린 것은 오른 것이 아니다).
     ///    "보스 도전" 버튼은 자동 사냥 중이거나 10마리를 채웠을 때 쓸 수 있다.
     /// </summary>
     public sealed class Battle
@@ -41,7 +42,8 @@ namespace IdleGame.Domain
         const double Eps = 1e-9;
 
         readonly GameSession s;
-        int failStatsVersion = int.MinValue;
+        /// <summary>보스에 실패했을 때의 스탯 (자동 재도전 기준). null이면 다시 도전해도 된다 (새 스테이지·자동 도전을 다시 켬).</summary>
+        StatSheet failStats;
 
         public BattlePhase Phase { get; private set; }
         /// <summary>이동·쓰러짐·후퇴 단계의 남은 시간(초).</summary>
@@ -109,7 +111,7 @@ namespace IdleGame.Domain
             return true;
         }
 
-        internal void AllowAutoRetry() => failStatsVersion = int.MinValue;
+        internal void AllowAutoRetry() => failStats = null;
 
         internal void OnStatsChanged(StatSheet before, StatSheet after)
         {
@@ -179,7 +181,7 @@ namespace IdleGame.Domain
                 s.ClearStage();
                 Kills = 0;
                 FillHp(); // 새 스테이지는 체력 가득으로 시작
-                failStatsVersion = int.MinValue;
+                failStats = null;
             }
             else
             {
@@ -211,7 +213,7 @@ namespace IdleGame.Domain
 
         void FailBoss(BossFailReason reason)
         {
-            failStatsVersion = s.StatsVersion;
+            failStats = s.Stats;   // RefreshStats는 새 StatSheet를 만들고 고치지 않으므로 그대로가 그때의 스탯
             s.OnBossFailed();
             s.Emit(GameEvent.BossFailed(reason));
         }
@@ -260,7 +262,7 @@ namespace IdleGame.Domain
                 boss = true;
                 BossRequested = false;
             }
-            else if (p.AutoBoss && Kills >= KillsNeeded && (!p.Farming || s.StatsVersion != failStatsVersion))
+            else if (p.AutoBoss && Kills >= KillsNeeded && (!p.Farming || StatCalculator.AnyIncrease(failStats, s.Stats)))
             {
                 boss = true;
             }

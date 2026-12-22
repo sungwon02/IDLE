@@ -236,6 +236,38 @@ namespace IdleGame.Tests
             Assert.IsTrue(events.Find(e => e.Type == GameEventType.GachaPulled).Flag, "천장이 터졌다는 표시");
         }
 
+        /// <summary>천장 뽑기의 등급 비율(GameSession.PickAtLeast)이 확률표 창에 보여 주는 값(EquipmentMath.PityGradeChance)과 같은지.</summary>
+        [Test]
+        public void PityPulls_SplitGradesLikeTheRatesWindow()
+        {
+            var cfg = TestUtil.LoadBalance();
+            var g = cfg.Equipment.Gacha;
+            var s = Session(cfg, new SystemRandom(20261223));
+            const int n = 200000;
+            s.Player.Wallet.AddRubyFree(g.Cost1 * n, "Test", new FixedTime().UtcNow);
+            var counts = new long[EquipmentCatalog.GradeCount];
+            var got = new List<int>(1);
+            var drain = new List<GameEvent>();
+            for (int i = 0; i < n; i++)
+            {
+                s.Equipment.GachaPity = g.PityCount - 1;   // 이번 뽑기가 천장째
+                got.Clear();
+                if (!s.Gacha(1, got)) Assert.Fail("루비 부족: " + i);
+                counts[EquipmentCatalog.GradeOf(got[0])]++;
+                if ((i & 4095) == 0)
+                {
+                    drain.Clear();
+                    s.DrainEvents(drain);
+                }
+            }
+            for (int grade = 0; grade < EquipmentCatalog.GradeCount; grade++)
+            {
+                double p = EquipmentMath.PityGradeChance(g, grade);
+                double tolerance = 5 * Math.Sqrt(p * (1 - p) / n) + 1e-9;
+                Assert.AreEqual(p, counts[grade] / (double)n, tolerance, EquipmentCatalog.GradeNames[grade]);
+            }
+        }
+
         /// <summary>드롭은 전투 한 걸음 중에 생기지만, 그 Tick이 끝날 때 스탯에 반영된다.</summary>
         [Test]
         public void ArmorDrop_RaisesHpByTheEndOfTheTick()
@@ -303,27 +335,35 @@ namespace IdleGame.Tests
             Assert.AreEqual(hp, s.Battle.HeroHp, 1e-6, "다시 바꿔도 회복되지 않는다 (D41)");
         }
 
-        /// <summary>검토(2026-12-22): 보스 자동 재도전 기준(StatsVersion)은 스탯이 오를 때만 바뀐다 (01 §11.1).</summary>
+        /// <summary>
+        /// 검토(2026-12-22): 보스에 실패한 뒤에는 실패했을 때의 스탯보다 하나라도 올라야 자동으로 다시 도전한다 (01 §11.1).
+        /// 약한 무기로 바꿨다가 원래 무기로 돌아온 것은 같은 전투력이라 다시 도전하지 않고, 그 무기를 강화하면 다시 도전한다.
+        /// </summary>
         [Test]
-        public void BossRetryVersion_ChangesOnlyWhenAStatRises()
+        public void BossAutoRetry_NeedsStatsAboveTheFailedAttempt()
         {
-            var cfg = TestUtil.LoadBalance();
-            var s = Session(cfg, new SequenceRandom(0.0));   // 뽑기: 늘 일반 4단계 무기
-            s.Player.Wallet.AddRubyFree(1000, "Test", new FixedTime().UtcNow);
-            int v0 = s.StatsVersion;
-            Assert.IsTrue(s.Gacha(1));
-            Assert.AreEqual(W(0, 4), s.Equipment.Equipped(EquipSlot.Weapon), "빈 슬롯이라 바로 장착");
-            int v1 = s.StatsVersion;
-            Assert.Greater(v1, v0, "새 장비로 공격력이 오름");
-            Assert.IsTrue(s.Gacha(1));
-            Assert.AreEqual(v1, s.StatsVersion, "중복 장비: 스탯이 그대로면 그대로");
+            var cfg = TestUtil.LoadBalance(c => c.Boss.TimeLimit = 5);
+            var p = PlayerState.NewGame(cfg, new FixedTime().UtcNow);
+            p.WonStatLevels[(int)StatId.Atk] = 13;   // 일반 몬스터는 한 방, 보스는 5초 안에 못 잡음 (BattleTests와 같은 설정)
+            p.WonStatLevels[(int)StatId.Hp] = 60;
+            var s = TestUtil.NewSession(cfg, p);
+            int strong = W(0, 1), weak = W(0, 4);
+            s.Equipment.Add(strong);
+            s.Equipment.Add(weak);
+            Assert.IsTrue(s.Equip(strong));
 
-            s.Equipment.Add(W(2, 1));
-            Assert.IsTrue(s.Equip(W(2, 1)));
-            int v2 = s.StatsVersion;
-            Assert.Greater(v2, v1, "강한 무기 장착");
-            Assert.IsTrue(s.Equip(W(0, 4)));
-            Assert.AreEqual(v2, s.StatsVersion, "약한 무기로 바꾸면 그대로");
+            Assert.IsTrue(TestUtil.RunUntil(s, () => s.Battle.InBossFight, 120));
+            Assert.IsTrue(TestUtil.RunUntil(s, () => s.Player.Farming, 10), "보스 실패");
+            Assert.IsTrue(TestUtil.RunUntil(s, () => s.Battle.Phase == BattlePhase.Travel, 3));
+
+            Assert.IsTrue(s.Equip(weak));
+            Assert.IsTrue(s.Equip(strong));   // 약한 무기로 갔다가 원래 무기로: 실패했을 때와 같은 전투력
+            Assert.IsTrue(TestUtil.RunUntil(s, () => s.Battle.Kills >= 12, 120));
+            Assert.IsFalse(s.Battle.BossEngaged, "같은 전투력으로는 다시 도전하지 않음");
+
+            s.DevAddWon(1e6);
+            Assert.IsTrue(s.Enhance(strong, BuyAmount.One));   // 실패했을 때보다 공격력이 오름
+            Assert.IsTrue(TestUtil.RunUntil(s, () => s.Battle.BossEngaged, 10), "강화하면 다음 이동부터 다시 도전");
         }
 
         // ------------------------------------------------------------ 강화·장착·스탯

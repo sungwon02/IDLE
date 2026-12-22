@@ -29,7 +29,10 @@ namespace IdleGame.Domain
     /// </summary>
     public static class StatCalculator
     {
-        /// <summary>after가 before보다 오른 스탯이 하나라도 있나 (공격 속도는 빨라진 것). before가 없으면 true.</summary>
+        /// <summary>
+        /// after가 before보다 오른 스탯이 하나라도 있나 (before가 없으면 true). 보스 자동 재도전 기준 (Battle, 01 §11.1):
+        /// 보스에 실패했을 때의 스탯보다 올랐을 때만 다시 도전한다.
+        /// </summary>
         public static bool AnyIncrease(StatSheet before, StatSheet after)
         {
             if (before == null) return true;
