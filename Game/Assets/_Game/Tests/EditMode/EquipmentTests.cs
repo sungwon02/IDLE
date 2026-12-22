@@ -173,6 +173,17 @@ namespace IdleGame.Tests
             Assert.AreEqual(0.50 * 0.50 / 2, EquipmentMath.GachaChance(d, W(0, 4)), 1e-12, "일반4 무기 12.5%");
         }
 
+        [Test]
+        public void PityGradeChance_SplitsByRateRatioAndSumsToOne()
+        {
+            var g = TestUtil.LoadBalance().Equipment.Gacha;
+            double sum = 0;
+            for (int grade = 0; grade < EquipmentCatalog.GradeCount; grade++) sum += EquipmentMath.PityGradeChance(g, grade);
+            Assert.AreEqual(1, sum, 1e-9);
+            Assert.AreEqual(0, EquipmentMath.PityGradeChance(g, EquipmentCatalog.Legendary - 1), "천장 등급 아래는 0");
+            Assert.AreEqual(0.009 / 0.010, EquipmentMath.PityGradeChance(g, EquipmentCatalog.Legendary), 1e-12, "레전더리 90%");
+        }
+
         // ------------------------------------------------------------ 강화·장착·스탯
 
         [Test]

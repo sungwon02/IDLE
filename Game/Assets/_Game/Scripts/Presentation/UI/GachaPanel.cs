@@ -14,7 +14,6 @@ namespace IdleGame.Presentation
         const int Columns = 5;
         const int MaxShown = 10;
 
-        static readonly Color ChipOnText = new Color32(58, 32, 14, 255);
         static readonly Color CantAfford = new Color32(255, 128, 120, 255);
 
         readonly GameSession session;
@@ -26,6 +25,11 @@ namespace IdleGame.Presentation
         readonly Image oneIcon;
         readonly Image tenIcon;
         readonly RectTransform rates;
+        readonly List<RectTransform> ratesFlow = new List<RectTransform>();
+        RectTransform ratesContent;
+        float ratesWidth;
+        float ratesViewHeight;
+        bool ratesLaidOut;
         readonly List<int> last = new List<int>();
         readonly List<bool> lastNew = new List<bool>();
         readonly List<int> buffer = new List<int>();
@@ -66,15 +70,133 @@ namespace IdleGame.Presentation
             one = Button(panel, "One", "btn_blue", "1회 뽑기", () => Pull(1), 6, by, bw, out oneIcon);
             ten = Button(panel, "Ten", "btn_gold", "10회 뽑기", () => Pull(10), 12 + bw, by, bw, out tenIcon);
 
-            // 확률표 창 (01 §6.6: 유상 루비 도입 시 법적 의무, MVP부터 넣어 둠)
+            // 확률표 창 (01 §6.6: 48종 각각의 최종 확률. 유상 루비 도입 시 법적 의무라 MVP부터 넣어 둠)
             rates = UiSkin.Frame(panel, "Rates", "panel", raycast: true).rectTransform;
             Ui.Stretch(rates, 4, 2, 4, 2);
-            var rt = Ui.Label(rates, "Text", 12, Ui.Text, TextAnchor.UpperLeft);
-            Ui.Stretch(rt.rectTransform, 14, 12, 14, 48);
-            rt.text = RatesText(session.Config.Equipment.Gacha) + DropText(session.Config.Equipment.Drop);
-            var close = UiSkin.Button(rates, "Close", "btn_gray", "닫기", () => ShowRates(false), 12);
-            Ui.TopLeft(close.Image.rectTransform, Mathf.Floor((width - 8 - 100) / 2), height - 4 - 44, 100, 32);
+            BuildRates(rates, width - 8, height - 4);
             rates.gameObject.SetActive(false);
+        }
+
+        // ------------------------------------------------------------ 확률표
+
+        void BuildRates(RectTransform frame, float w, float h)
+        {
+            var d = session.Config.Equipment;
+            var g = d.Gacha;
+            var title = Ui.Label(frame, "Title", 14, Ui.Text, bold: true);
+            Ui.TopLeft(title.rectTransform, 14, 10, w - 28, 20);
+            title.text = "확률표";
+            var close = UiSkin.Button(frame, "Close", "btn_gray", "닫기", () => ShowRates(false), 12);
+            Ui.TopLeft(close.Image.rectTransform, Mathf.Floor((w - 100) / 2), h - 44, 100, 32);
+
+            // 내용은 작은 화면(논리 세로 640)에서도 다 볼 수 있게 스크롤
+            const float top = 34;
+            ratesWidth = w - 24;
+            ratesViewHeight = Mathf.Max(40, h - top - 50);
+            var viewport = Ui.Box(frame, "Viewport", new Color(0, 0, 0, 0), raycast: true).rectTransform;
+            Ui.TopLeft(viewport, 12, top, ratesWidth, ratesViewHeight);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            ratesContent = Ui.TopLeft(Ui.Rect(viewport, "Content"), 0, 0, ratesWidth, ratesViewHeight);
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = ratesContent;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 20;
+
+            Para("<b>장비 하나가 나올 확률</b>  <size=10>무기·방어구 각각 (둘 다 같은 확률)</size>", 12);
+            Table(d);
+            var steps = new System.Text.StringBuilder("<size=10>등급 합계는 무기·방어구를 합친 확률 (48종 합 100%) · 같은 등급 안에서 ");
+            for (int i = 0; i < g.StepRates.Length; i++)
+            {
+                if (i > 0) steps.Append(" · ");
+                steps.Append(EquipmentMath.StepFromPick(i)).Append("단계 ").Append(Pct(g.StepRates[i]));
+            }
+            Para(steps.Append("</size>").ToString(), 12);
+
+            if (g.PityCount > 0)
+            {
+                string min = EquipmentCatalog.GradeNames[g.PityMinGrade];
+                var pityText = new System.Text.StringBuilder();
+                pityText.Append($"<b>천장</b>  {min} 이상이 {g.PityCount - 1}번 연속 나오지 않으면 {g.PityCount}번째 뽑기는 {min} 이상 확정\n<size=10>천장 뽑기의 등급: ");
+                for (int i = g.PityMinGrade; i < EquipmentCatalog.GradeCount; i++)
+                {
+                    if (i > g.PityMinGrade) pityText.Append(" · ");
+                    pityText.Append(EquipmentCatalog.GradeNames[i]).Append(' ').Append(Pct(EquipmentMath.PityGradeChance(g, i)));
+                }
+                pityText.Append(" (단계 확률은 위와 같음) · 10회 뽑기 안에서도 한 번씩 세요</size>");
+                Para(pityText.ToString(), 12);
+            }
+            Para(DropText(d.Drop), 12);
+        }
+
+        /// <summary>확률표 창에 글 한 덩어리를 더한다 (줄 바꿈, 높이는 창을 처음 열 때 잰다).</summary>
+        void Para(string text, int size)
+        {
+            var t = Ui.Label(ratesContent, "Para" + ratesFlow.Count, size, Ui.Text, TextAnchor.UpperLeft);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.text = text;
+            Ui.TopLeft(t.rectTransform, 0, 0, ratesWidth, 16);
+            ratesFlow.Add(t.rectTransform);
+        }
+
+        /// <summary>등급 6줄 × [4단계 … 1단계, 등급 합계] (EquipmentMath.GachaChance, 천장 제외).</summary>
+        void Table(EquipmentDef d)
+        {
+            const float rowH = 16;
+            const float nameW = 58;
+            const float totalW = 62;
+            float colW = Mathf.Floor((ratesWidth - nameW - totalW) / EquipmentCatalog.StepsPerGrade);
+            var table = Ui.TopLeft(Ui.Rect(ratesContent, "Table"), 0, 0, ratesWidth, rowH * (EquipmentCatalog.GradeCount + 1) + 2);
+
+            Text Cell(string s, float x, float y, float cw, Color c, bool bold, TextAnchor a)
+            {
+                var t = Ui.Label(table, "Cell", 11, c, a, bold, shadow: false);
+                Ui.TopLeft(t.rectTransform, x, y, cw, rowH);
+                t.text = s;
+                return t;
+            }
+
+            Cell("등급", 4, 0, nameW - 4, Ui.SubText, false, TextAnchor.MiddleLeft).fontSize = 10;
+            for (int k = 0; k < EquipmentCatalog.StepsPerGrade; k++)
+            {
+                Cell($"{EquipmentCatalog.StepsPerGrade - k}단계", nameW + k * colW, 0, colW - 4, Ui.SubText, false, TextAnchor.MiddleRight).fontSize = 10;
+            }
+            Cell("등급 합계", nameW + EquipmentCatalog.StepsPerGrade * colW, 0, totalW - 4, Ui.SubText, false, TextAnchor.MiddleRight).fontSize = 10;
+
+            for (int grade = 0; grade < EquipmentCatalog.GradeCount; grade++)
+            {
+                float y = (grade + 1) * rowH;
+                if (grade % 2 == 0)
+                {
+                    var stripe = Ui.Box(table, "Stripe", Ui.RowColor);
+                    Ui.TopLeft(stripe.rectTransform, 0, y, ratesWidth, rowH);
+                }
+                Cell(EquipmentCatalog.GradeNames[grade], 4, y, nameW - 4, EquipView.GradeColor(grade), true, TextAnchor.MiddleLeft);
+                for (int k = 0; k < EquipmentCatalog.StepsPerGrade; k++)
+                {
+                    int index = EquipmentCatalog.Index(EquipSlot.Weapon, grade, EquipmentCatalog.StepsPerGrade - k);
+                    Cell(PctExact(EquipmentMath.GachaChance(d, index)), nameW + k * colW, y, colW - 4, Ui.Text, false, TextAnchor.MiddleRight);
+                }
+                Cell(PctExact(d.Gacha.GradeRates[grade]), nameW + EquipmentCatalog.StepsPerGrade * colW, y, totalW - 4, Ui.Text, true,
+                    TextAnchor.MiddleRight);
+            }
+            ratesFlow.Add(table);
+        }
+
+        void LayoutRates()
+        {
+            float y = 0;
+            foreach (var rt in ratesFlow)
+            {
+                var t = rt.GetComponent<Text>();
+                float h = t != null ? Mathf.Ceil(t.preferredHeight) : rt.sizeDelta.y;
+                Ui.TopLeft(rt, 0, y, ratesWidth, h);
+                y += h + 8;
+            }
+            ratesContent.sizeDelta = new Vector2(ratesWidth, Mathf.Max(ratesViewHeight, y));
+            ratesContent.anchoredPosition = Vector2.zero;
         }
 
         static Ui.ButtonParts Button(RectTransform parent, string name, string style, string label, UnityEngine.Events.UnityAction onClick,
@@ -96,32 +218,11 @@ namespace IdleGame.Presentation
             return b;
         }
 
-        static string RatesText(GachaDef g)
-        {
-            var sb = new System.Text.StringBuilder();
-            sb.Append("<b>장비 뽑기 확률</b>\n");
-            for (int i = 0; i < EquipmentCatalog.GradeCount; i++)
-            {
-                sb.Append($"<color={EquipView.GradeHex(i)}>{EquipmentCatalog.GradeNames[i]}</color> {Pct(g.GradeRates[i])}");
-                sb.Append(i % 3 == 2 ? "\n" : "   ");
-            }
-            sb.Append("\n<b>등급 안 단계</b>\n");
-            sb.Append($"4단계 {Pct(g.StepRates[0])}   3단계 {Pct(g.StepRates[1])}   2단계 {Pct(g.StepRates[2])}   1단계 {Pct(g.StepRates[3])}\n");
-            sb.Append("무기·방어구는 반반\n\n");
-            sb.Append("<b>장비 하나의 확률</b> = 등급 × 단계 × ½\n<size=10>예: 일반 4단계 무기 = 50% × 50% × ½ = 12.5%</size>\n\n");
-            if (g.PityCount > 0)
-            {
-                sb.Append($"<b>천장</b>: {EquipmentCatalog.GradeNames[g.PityMinGrade]} 이상이 {g.PityCount - 1}번 동안 나오지 않으면\n");
-                sb.Append($"{g.PityCount}번째 뽑기는 {EquipmentCatalog.GradeNames[g.PityMinGrade]} 이상 확정");
-            }
-            return sb.ToString();
-        }
-
         /// <summary>몬스터 드롭 확률 (01 §6.2: 유료 상품은 아니지만 투명성을 위해 함께 보여 줌).</summary>
         static string DropText(DropDef d)
         {
-            var sb = new System.Text.StringBuilder("\n\n<b>몬스터 드롭</b>  일반 몬스터 ");
-            sb.Append(Pct(d.MonsterChance)).Append(" · 보스 ").Append(Pct(d.BossChance)).Append("\n<size=10>");
+            var sb = new System.Text.StringBuilder("<b>몬스터 드롭</b>  일반 몬스터 ");
+            sb.Append(Pct(d.MonsterChance)).Append(" · 보스 ").Append(Pct(d.BossChance)).Append("\n<size=10>드롭 등급: ");
             bool first = true;
             for (int i = 0; i < EquipmentCatalog.GradeCount; i++)
             {
@@ -130,7 +231,7 @@ namespace IdleGame.Presentation
                 sb.Append(EquipmentCatalog.GradeNames[i]).Append(' ').Append(Pct(d.GradeRates[i]));
                 first = false;
             }
-            sb.Append("</size>");
+            sb.Append(" · 무기·방어구 반반</size>");
             return sb.ToString();
         }
 
@@ -141,7 +242,19 @@ namespace IdleGame.Presentation
                 : p.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)) + "%";
         }
 
-        void ShowRates(bool on) => rates.gameObject.SetActive(on);
+        /// <summary>확률표용: 반올림하지 않고 소수 넷째 자리까지 (예: 3.75%, 0.0025%).</summary>
+        static string PctExact(double r) =>
+            (r * 100).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+        void ShowRates(bool on)
+        {
+            rates.gameObject.SetActive(on);
+            if (on && !ratesLaidOut)
+            {
+                ratesLaidOut = true;
+                LayoutRates();
+            }
+        }
 
         void Pull(int n)
         {

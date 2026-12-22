@@ -6,26 +6,27 @@ using UnityEngine.UI;
 namespace IdleGame.Presentation
 {
     /// <summary>
-    /// 장비 표시 공통 (2단계 화면): 등급 색, 임시 아이콘, 짧은 이름, 장비 칸(아이콘 칸 + 등급 색 띠 + 이름 + NEW).
-    /// 장비 그림(아이콘 48종, D78)이 생기기 전까지 무기는 칼, 방어구는 투구 아이콘을 쓰고 등급은 색 띠로 구분한다.
+    /// 장비 표시 공통 (2단계 화면): 등급 색, 짧은 이름, 장비 칸(아이콘 칸 + 등급 색 띠 + 이름 + NEW).
+    /// 아이콘은 장비 그림 48종(ItemIcons, D78·D82). 그림 시트가 없을 때만 임시 아이콘(무기 칼 · 방어구 투구)을 쓴다.
     /// </summary>
     public static class EquipView
     {
+        /// <summary>등급 색 (03_art_guide §1 📝: 일반 회색 · 희귀 파랑 · 에픽 보라 · 유니크 노랑 · 레전더리 주황 · 초월 빨강).</summary>
         static readonly Color[] GradeColors =
         {
-            new Color32(190, 195, 210, 255),   // 일반
-            new Color32(110, 210, 120, 255),   // 희귀
-            new Color32(100, 170, 255, 255),   // 에픽
-            new Color32(190, 120, 255, 255),   // 유니크
-            new Color32(255, 200, 70, 255),    // 레전더리
-            new Color32(255, 110, 110, 255),   // 초월
+            new Color32(190, 195, 210, 255),   // 일반 회색
+            new Color32(100, 170, 255, 255),   // 희귀 파랑
+            new Color32(190, 120, 255, 255),   // 에픽 보라
+            new Color32(255, 222, 80, 255),    // 유니크 노랑
+            new Color32(255, 150, 50, 255),    // 레전더리 주황
+            new Color32(255, 86, 86, 255),     // 초월 빨강
         };
 
         public static Color GradeColor(int grade) => GradeColors[Mathf.Clamp(grade, 0, GradeColors.Length - 1)];
 
         public static string GradeHex(int grade) => "#" + ColorUtility.ToHtmlStringRGB(GradeColor(grade));
 
-        /// <summary>임시 아이콘 (장비 그림 전까지).</summary>
+        /// <summary>임시 아이콘 이름 (장비 아이콘 시트가 없을 때만).</summary>
         public static string IconOf(int index) => EquipmentCatalog.SlotOf(index) == EquipSlot.Weapon ? "ico_stat_atk" : "ico_tab_equip";
 
         /// <summary>"희귀 3" (등급 + 단계).</summary>
@@ -84,7 +85,7 @@ namespace IdleGame.Presentation
             unknown.enabled = !known;
             if (known)
             {
-                icon.sprite = UiSkin.Get(EquipView.IconOf(index));
+                icon.sprite = ItemIcons.Get(index) ?? UiSkin.Get(EquipView.IconOf(index));
                 icon.rectTransform.sizeDelta = new Vector2(icon.sprite.rect.width, icon.sprite.rect.height);
             }
             band.color = known ? EquipView.GradeColor(grade) : new Color32(60, 66, 84, 255);

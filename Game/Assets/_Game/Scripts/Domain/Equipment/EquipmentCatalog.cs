@@ -29,6 +29,9 @@ namespace IdleGame.Domain
         /// <summary>화면 표기 (D56).</summary>
         public static readonly string[] GradeNames = { "일반", "희귀", "에픽", "유니크", "레전더리", "초월" };
 
+        /// <summary>등급 영문 키 (저장 이름·그림 파일 이름에 씀): common … transcend.</summary>
+        public static string GradeKey(int grade) => GradeKeys[grade];
+
         public static int Index(EquipSlot slot, int rank) => (int)slot * PerSlot + rank;
 
         /// <param name="grade">0 = 일반 … 5 = 초월</param>

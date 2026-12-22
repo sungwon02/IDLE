@@ -88,5 +88,17 @@ namespace IdleGame.Domain
             int stepPick = EquipmentCatalog.StepsPerGrade - EquipmentCatalog.StepOf(index);
             return d.Gacha.GradeRates[grade] * d.Gacha.StepRates[stepPick] / EquipmentCatalog.SlotCount;
         }
+
+        /// <summary>
+        /// 천장 뽑기(D79)에서 등급이 나올 확률: 천장 등급 이상끼리 원래 확률의 비율로 나눈다 (GameSession.PickAtLeast와 같은 규칙).
+        /// 천장 등급보다 낮으면 0. 확률표 화면에 보여 준다.
+        /// </summary>
+        public static double PityGradeChance(GachaDef g, int grade)
+        {
+            if (grade < g.PityMinGrade || grade >= g.GradeRates.Length) return 0;
+            double total = 0;
+            for (int i = g.PityMinGrade; i < g.GradeRates.Length; i++) total += g.GradeRates[i];
+            return total > 0 ? g.GradeRates[grade] / total : 0;
+        }
     }
 }

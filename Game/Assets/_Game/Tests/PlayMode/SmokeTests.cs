@@ -61,6 +61,31 @@ namespace IdleGame.Tests
             Assert.AreEqual(s.LevelOf(StatId.Atk), loaded.Data.WonStats["atk"]);
         }
 
+        /// <summary>D78: 무기를 장착하면 전투 화면의 용사가 그 무기를 든 시트로 바뀐다 (무기가 없으면 기본 칼).</summary>
+        [UnityTest]
+        public IEnumerator MainScene_EquippedWeapon_ChangesHeroSheet()
+        {
+            SceneManager.LoadScene("Main");
+            yield return null;
+            yield return null;
+            var root = Object.FindFirstObjectByType<GameRoot>();
+            Assert.IsNotNull(root?.Session, "게임 시작 실패");
+            var hero = GameObject.Find("Hero")?.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(hero, "용사 스프라이트 없음");
+            StringAssert.Contains("hero_v2_anim_sheet", hero.sprite.name, "장착한 무기가 없으면 기본 칼");
+
+            var s = root.Session;
+            foreach (var (grade, step, file) in new[] { (2, 3, "hero_v2_epic_3_sheet"), (5, 1, "hero_v2_transcend_1_sheet") })
+            {
+                int index = EquipmentCatalog.Index(EquipSlot.Weapon, grade, step);
+                s.Equipment.Add(index);
+                Assert.IsTrue(s.Equip(index), "장착 실패: " + EquipmentCatalog.Id(index));
+                yield return null;
+                yield return null;
+                StringAssert.Contains(file, hero.sprite.name, "장착한 무기를 든 그림이 아님");
+            }
+        }
+
         /// <summary>D76: 실제 시작 경로(GameRoot)가 읽지 못한 저장을 보관한 뒤 새 게임을 저장하는지.</summary>
         [UnityTest]
         public IEnumerator MainScene_UnreadableSave_IsKeptAndNewGameSaved()

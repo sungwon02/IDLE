@@ -253,6 +253,50 @@ namespace IdleGame.Tests
             for (int i = 0; i < 3; i++) yield return null;
             Save(cam, rt, Path.Combine(outDir, "tab_book.png"));
 
+            // 확률표 창 (48종 확률 표)
+            root.SelectTab(BottomTabBar.Gacha);
+            yield return null;
+            var rates = GameObject.Find("RatesButton")?.GetComponent<UnityEngine.UI.Button>();
+            Assert.IsNotNull(rates, "확률표 버튼 없음");
+            rates.onClick.Invoke();
+            for (int i = 0; i < 3; i++) yield return null;
+            Save(cam, rt, Path.Combine(outDir, "tab_rates.png"));
+
+            cam.targetTexture = null;
+            rt.Release();
+        }
+
+        /// <summary>장착한 무기에 따라 바뀌는 용사 (D78·D81): 검·도끼·망치·대검을 하나씩 장착해 전투 화면을 찍는다.</summary>
+        [UnityTest]
+        public IEnumerator CaptureHeroWeapons()
+        {
+            string outDir = Environment.GetEnvironmentVariable("IDLE_SCREENSHOT_DIR");
+            if (string.IsNullOrEmpty(outDir))
+            {
+                Assert.Ignore("IDLE_SCREENSHOT_DIR가 없어서 스크린샷을 건너뜀");
+                yield break;
+            }
+            Directory.CreateDirectory(outDir);
+
+            SceneManager.LoadScene("Main");
+            yield return null;
+            var root = UnityEngine.Object.FindFirstObjectByType<GameRoot>();
+            Assert.IsNotNull(root?.Session, "게임 시작 실패");
+            var cam = Camera.main;
+            var rt = new RenderTexture(Width, Height, 24) { filterMode = FilterMode.Point };
+            cam.targetTexture = rt;
+
+            var s = root.Session;
+            root.SelectTab(BottomTabBar.Equip);
+            foreach (var (grade, step) in new[] { (1, 4), (2, 3), (4, 2), (5, 1) })
+            {
+                int index = EquipmentCatalog.Index(EquipSlot.Weapon, grade, step);
+                s.Equipment.Add(index);
+                Assert.IsTrue(s.Equip(index), "장착 실패: " + EquipmentCatalog.Id(index));
+                for (int i = 0; i < 3; i++) yield return null;
+                Save(cam, rt, Path.Combine(outDir, $"hero_{EquipmentCatalog.Id(index)}.png"));
+            }
+
             cam.targetTexture = null;
             rt.Release();
         }

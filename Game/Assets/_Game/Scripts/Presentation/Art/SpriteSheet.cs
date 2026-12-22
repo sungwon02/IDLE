@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using IdleGame.Domain;
 using UnityEngine;
 
 namespace IdleGame.Presentation
@@ -69,6 +70,10 @@ namespace IdleGame.Presentation
     public sealed class SpriteSheet
     {
         readonly Dictionary<string, SpriteAnim> anims = new Dictionary<string, SpriteAnim>();
+        readonly List<Sprite> sprites = new List<Sprite>();
+        Texture2D texture;
+        /// <summary>실행 중에 만든 텍스처(PNG를 풀어 만든 것)라 내려놓을 때 지운다. 아니면 Resources 에셋이라 UnloadAsset.</summary>
+        bool ownsTexture;
 
         public string Key { get; private set; }
         public int CellWidth { get; private set; }
@@ -76,9 +81,12 @@ namespace IdleGame.Presentation
 
         public SpriteAnim Get(string name) => anims.TryGetValue(name, out var a) ? a : null;
 
-        public static SpriteSheet Create(string key, Texture2D tex, SheetMeta meta)
+        public static SpriteSheet Create(string key, Texture2D tex, SheetMeta meta, bool ownsTexture = false)
         {
-            var sheet = new SpriteSheet { Key = key, CellWidth = meta.cell[0], CellHeight = meta.cell[1] };
+            var sheet = new SpriteSheet
+            {
+                Key = key, CellWidth = meta.cell[0], CellHeight = meta.cell[1], texture = tex, ownsTexture = ownsTexture,
+            };
             int cw = meta.cell[0], ch = meta.cell[1];
             var pivot = new Vector2(meta.pivot_px[0] / (float)cw, (ch - 1 - meta.pivot_px[1]) / (float)ch);
             int ppu = meta.ppu > 0 ? meta.ppu : ScreenLayout.Ppu;
@@ -97,6 +105,7 @@ namespace IdleGame.Presentation
                     var rect = new Rect(f * cw, tex.height - (a.row + 1) * ch, cw, ch);
                     anim.Frames[f] = Sprite.Create(tex, rect, pivot, ppu, 0, SpriteMeshType.FullRect);
                     anim.Frames[f].name = $"{key}_{a.name}_{f}";
+                    sheet.sprites.Add(anim.Frames[f]);
                     anim.Durations[f] = (a.durations_ms != null && f < a.durations_ms.Length ? a.durations_ms[f] : 100) / 1000f;
                     anim.Length += anim.Durations[f];
                     if (f < a.hit_frame) anim.HitTime += anim.Durations[f];
@@ -105,22 +114,82 @@ namespace IdleGame.Presentation
             }
             return sheet;
         }
+
+        /// <summary>스프라이트를 지우고 텍스처를 내려놓는다 (무기 시트를 바꿀 때 메모리를 돌려받으려고).</summary>
+        public void Release()
+        {
+            foreach (var s in sprites)
+            {
+                if (s == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(s);
+                else UnityEngine.Object.DestroyImmediate(s);
+            }
+            sprites.Clear();
+            anims.Clear();
+            if (texture != null)
+            {
+                if (!ownsTexture) Resources.UnloadAsset(texture);
+                else if (Application.isPlaying) UnityEngine.Object.Destroy(texture);
+                else UnityEngine.Object.DestroyImmediate(texture);
+            }
+            texture = null;
+        }
     }
 
     /// <summary>그림 시트를 Resources/Art에서 읽고 한 번만 자른다.</summary>
     public static class ArtLibrary
     {
         const string HeroDir = "Art/Hero";
+        const string HeroWeaponDir = "Art/Hero/Weapons";
         const string MonsterDir = "Art/Monsters";
         const string BossDir = "Art/Bosses";
 
         static readonly Dictionary<string, SpriteSheet> Cache = new Dictionary<string, SpriteSheet>();
         static SheetMeta heroMeta, monsterMeta, bossMeta;
+        static string heroWeaponPath;
 
+        /// <summary>기본 칼을 든 용사 (장착한 무기가 없을 때).</summary>
         public static SpriteSheet Hero()
         {
             heroMeta = heroMeta ?? LoadMeta(HeroDir + "/hero_v2_anim");
             return Load(HeroDir, "hero_v2_anim_sheet.png", heroMeta);
+        }
+
+        /// <summary>
+        /// 장착한 무기를 든 용사 (D78·D81, Tools/pixel/gear_v1.py). 칸 배치·동작은 기본 시트와 같아서 메타데이터를 같이 쓴다.
+        /// 무기 시트는 한 장만 캐시에 두고, 다른 무기로 바뀌면 앞의 시트를 내려놓는다 (24장을 다 들고 있지 않게).
+        /// 그림이 없으면 경고만 남기고 기본 칼 시트를 쓴다.
+        /// </summary>
+        public static SpriteSheet Hero(int weaponIndex)
+        {
+            if (weaponIndex < 0 || EquipmentCatalog.SlotOf(weaponIndex) != EquipSlot.Weapon) return Hero();
+            heroMeta = heroMeta ?? LoadMeta(HeroDir + "/hero_v2_anim");
+            string file = $"hero_v2_{EquipmentCatalog.GradeKey(EquipmentCatalog.GradeOf(weaponIndex))}_{EquipmentCatalog.StepOf(weaponIndex)}_sheet.png";
+            string path = HeroWeaponDir + "/" + System.IO.Path.GetFileNameWithoutExtension(file);
+            if (heroWeaponPath != null && heroWeaponPath != path && Cache.TryGetValue(heroWeaponPath, out var old))
+            {
+                Cache.Remove(heroWeaponPath);
+                old.Release();
+            }
+            heroWeaponPath = path;
+            if (Cache.TryGetValue(path, out var sheet)) return sheet;
+            // PNG 그대로 넣은 것(.bytes)을 풀어 쓴다 (ProjectSetup.ArtCopies의 asBytes: 앱 크기를 줄이려고)
+            var png = Resources.Load<TextAsset>(path);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = path };
+            if (png == null || !tex.LoadImage(png.bytes, true))
+            {
+                Debug.LogWarning("[ArtLibrary] 무기를 든 용사 그림 없음: Resources/" + path + ".bytes — 기본 칼 그림을 씀");
+                UnityEngine.Object.Destroy(tex);
+                if (png != null) Resources.UnloadAsset(png);
+                heroWeaponPath = null;
+                return Hero();
+            }
+            Resources.UnloadAsset(png);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            sheet = SpriteSheet.Create(path, tex, heroMeta, ownsTexture: true);
+            Cache[path] = sheet;
+            return sheet;
         }
 
         public static SpriteSheet Monster(string species, bool alt)
@@ -204,6 +273,17 @@ namespace IdleGame.Presentation
             sheet = s;
             anim = null;
             frame = -1;
+        }
+
+        /// <summary>칸 배치가 같은 다른 시트로 바꾼다 (장착 무기가 바뀐 용사, D78). 지금 동작·시간·속도는 그대로 이어 간다.</summary>
+        public void SwapSheet(SpriteSheet s)
+        {
+            if (s == null || sheet == s) return;
+            sheet = s;
+            if (anim == null) return;
+            anim = s.Get(anim.Name);
+            frame = -1;
+            if (anim != null) Apply();
         }
 
         /// <summary>restart가 false면 같은 동작이 재생 중일 때 처음으로 되돌리지 않는다.</summary>

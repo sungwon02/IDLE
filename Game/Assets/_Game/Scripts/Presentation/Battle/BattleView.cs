@@ -60,6 +60,8 @@ namespace IdleGame.Presentation
         float scroll;
 
         readonly Unit hero;
+        /// <summary>용사 그림에 그려 넣은 무기 (장착 무기 번호, 없으면 -1 — D78).</summary>
+        int heroWeapon;
         Unit enemy;
         Unit dying;
         float dyingLeft;
@@ -78,7 +80,8 @@ namespace IdleGame.Presentation
             background = new BattleBackground(root, layout, chapters);
 
             hero = new Unit("Hero", root, 10) { X = HeroX, Y = layout.GroundY };
-            hero.Anim.SetSheet(ArtLibrary.Hero());
+            heroWeapon = session.Equipment.Equipped(EquipSlot.Weapon);
+            hero.Anim.SetSheet(ArtLibrary.Hero(heroWeapon));
             hero.Anim.Play("idle");
             enemy = new Unit("Enemy", root, 5);
             dying = new Unit("EnemyDying", root, 4);
@@ -205,6 +208,13 @@ namespace IdleGame.Presentation
 
         void TickHero(Battle b, float dt)
         {
+            // 장착 무기가 바뀌면 그 무기를 든 시트로 (지금 동작은 그대로 이어 감)
+            int weapon = session.Equipment.Equipped(EquipSlot.Weapon);
+            if (weapon != heroWeapon)
+            {
+                heroWeapon = weapon;
+                hero.Anim.SwapSheet(ArtLibrary.Hero(weapon));
+            }
             var sheet = hero.Anim.Sheet;
             switch (b.Phase)
             {

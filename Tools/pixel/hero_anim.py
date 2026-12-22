@@ -165,7 +165,7 @@ BP_EDGE = [(x, y) for x, y in sorted(colmax(mask_ellipse(W, H, 54.5, 85.5, 5.0, 
 
 
 # ---------------------------------------------------------------- 한 자세의 도형
-def build(pose, root_dy=0):
+def build(pose, root_dy=0, weapon=None):
     root = Xf(0, root_dy)
     pel = Xf(pose["pelvis"][0], pose["pelvis"][1], pose.get("prot", 0.0), pose.get("ppv", (64.0, 110.0)), root)
     tor = Xf(pose["torso"][0], pose["torso"][1], parent=pel)
@@ -238,27 +238,44 @@ def build(pose, root_dy=0):
     th = math.radians(ang)
     U = (math.cos(th), -math.sin(th))
     N = (-U[1], U[0])
-    p0 = (c[0] + 4.3 * U[0], c[1] + 4.3 * U[1])
-    be = (p0[0] + (SWORD_L - 3.0) * U[0], p0[1] + (SWORD_L - 3.0) * U[1])
-    tip = (p0[0] + (SWORD_L + 0.6) * U[0], p0[1] + (SWORD_L + 0.6) * U[1])
-    add("grip", world.seg(c[0] - 3.9 * U[0], c[1] - 3.9 * U[1], p0[0] - 0.4 * U[0], p0[1] - 0.4 * U[1], 1.2),
-        LEATHER)
-    add("guard", world.seg(p0[0] - 4.6 * N[0], p0[1] - 4.6 * N[1], p0[0] + 4.6 * N[0], p0[1] + 4.6 * N[1], 1.25),
-        GOLD)
-    add("pommel", world.ell(c[0] - 4.6 * U[0], c[1] - 4.6 * U[1], 1.8, 1.8), GOLD)
-    add("blade", union(world.seg(p0[0] + 0.6 * U[0], p0[1] + 0.6 * U[1], be[0], be[1], 1.6),
-                       world.poly([(be[0] - 1.6 * N[0], be[1] - 1.6 * N[1]),
-                                   (be[0] + 1.6 * N[0], be[1] + 1.6 * N[1]), tip])), BLADE, casts=False)
+    if weapon is None:                       # 기본 칼 (장착한 무기가 없을 때, D58 그대로)
+        p0 = (c[0] + 4.3 * U[0], c[1] + 4.3 * U[1])
+        be = (p0[0] + (SWORD_L - 3.0) * U[0], p0[1] + (SWORD_L - 3.0) * U[1])
+        tip = (p0[0] + (SWORD_L + 0.6) * U[0], p0[1] + (SWORD_L + 0.6) * U[1])
+        add("grip", world.seg(c[0] - 3.9 * U[0], c[1] - 3.9 * U[1], p0[0] - 0.4 * U[0], p0[1] - 0.4 * U[1], 1.2),
+            LEATHER)
+        add("guard", world.seg(p0[0] - 4.6 * N[0], p0[1] - 4.6 * N[1], p0[0] + 4.6 * N[0], p0[1] + 4.6 * N[1], 1.25),
+            GOLD)
+        add("pommel", world.ell(c[0] - 4.6 * U[0], c[1] - 4.6 * U[1], 1.8, 1.8), GOLD)
+        add("blade", union(world.seg(p0[0] + 0.6 * U[0], p0[1] + 0.6 * U[1], be[0], be[1], 1.6),
+                           world.poly([(be[0] - 1.6 * N[0], be[1] - 1.6 * N[1]),
+                                       (be[0] + 1.6 * N[0], be[1] + 1.6 * N[1]), tip])), BLADE, casts=False)
+        back, front = ["grip"], ["guard", "pommel", "blade"]
+        wctx = {}
+    else:                                    # 장비 무기 (gear_v1.py, D78·D81): 손잡이는 손 뒤, 나머지는 손 앞
+        lying = bool(pose.get("sword_free")) and pose.get("sword_z") == "ground"
+        parts, wctx = weapon.build(c, U, N, lying)
+        back, front = [], []
+        for part in parts:
+            part = dict(part)
+            name, mask, ramp, layer = part.pop("name"), part.pop("mask"), part.pop("ramp"), part.pop("layer", "front")
+            add(name, mask, ramp, **part)
+            (back if layer == "back" else front).append(name)
+        p0, tip = wctx["p0"], wctx["tip"]
 
-    order = list(ORDER)
+    order = [n for n in ORDER if n not in SWORD_PARTS]
     z = pose.get("sword_z", "front")
-    if z != "front":
-        for n in SWORD_PARTS:
-            order.remove(n)
+    if z == "front":
+        at = order.index("front_hand")
+        order[at:at] = back
+        at = order.index("front_hand") + 1
+        order[at:at] = front
+    else:
         at = order.index("hair_back") if z == "behind_head" else 0
-        order[at:at] = SWORD_PARTS
+        order[at:at] = back + front
     regions = [R[n] for n in order]
-    ctx = dict(hed=hed, tor=tor, pel=pel, feet=feet, p0=p0, U=U, shoulder=sf, tip=tip, root=root)
+    ctx = dict(hed=hed, tor=tor, pel=pel, feet=feet, p0=p0, U=U, shoulder=sf, tip=tip, root=root,
+               weapon=weapon, weapon_parts=set(back + front), wctx=wctx)
     return regions, ctx
 
 
@@ -333,6 +350,9 @@ def paint_details(cv, regions, owner, ctx, pose):
                 cv.set(x, y, LEATHER[2])
             elif ly > 6:
                 cv.set(x, y, LEATHER[0])
+    if ctx["weapon"] is not None:
+        ctx["weapon"].details(cv, name_at, mask_of, ctx["wctx"])
+        return
     # 칼날: 가운데 홈, 빛 받는 쪽 날
     p0, U = ctx["p0"], ctx["U"]
     blade = mask_of["blade"]
@@ -365,12 +385,12 @@ def paint_smear(cv, ctx, sm):
             cv.set(x, y, SMEAR_HI if d > r_out - 2.0 else SMEAR_LO)
 
 
-def render(pose):
-    regions, ctx = build(pose)
+def render(pose, weapon=None):
+    regions, ctx = build(pose, weapon=weapon)
     if pose.get("ground"):                       # 쓰러진 자세: 몸의 가장 낮은 점을 바닥(127)에 맞춤
-        skip = {"scarf_tail", "band_tails"} | (set(SWORD_PARTS) if pose.get("sword_free") else set())
+        skip = {"scarf_tail", "band_tails"} | (ctx["weapon_parts"] if pose.get("sword_free") else set())
         low = max(y for r in regions if r["name"] not in skip for (_, y) in r["mask"])
-        regions, ctx = build(pose, root_dy=127 - low)
+        regions, ctx = build(pose, root_dy=127 - low, weapon=weapon)
     colors, owner = shade_regions(W, H, regions)
     cv = Canvas(W, H)
     for (x, y), c in colors.items():
