@@ -48,8 +48,8 @@ namespace IdleGame.Presentation
         CollectionPanel book;
         RectTransform[] tabAreas;
         int currentTab = BottomTabBar.Grow;
-        /// <summary>화면을 다시 만들어도 남겨 둘 2단계 탭 상태 (마지막 뽑기 결과, 장비 탭 슬롯·강화 횟수).</summary>
-        readonly Stage2UiState stage2 = new Stage2UiState();
+        /// <summary>화면을 다시 만들어도 남겨 둘 아래 패널 상태 (성장 탭·강화 횟수, 마지막 뽑기 결과, 장비 탭 슬롯·강화 횟수).</summary>
+        readonly PanelUiState panelState = new PanelUiState();
         DevPanel dev;
         FloatingTexts floats;
         Banner banner;
@@ -281,9 +281,9 @@ namespace IdleGame.Presentation
             tabAreas = new RectTransform[4];
             string[] tabNames = { "GrowTab", "EquipTab", "GachaTab", "BookTab" };
             for (int i = 0; i < tabAreas.Length; i++) tabAreas[i] = Ui.Stretch(Ui.Rect(panelArea, tabNames[i]));
-            panel = new UpgradePanel(session, tabAreas[BottomTabBar.Grow], safeW, panelHeight);
-            equip = new EquipmentPanel(session, tabAreas[BottomTabBar.Equip], safeW, panelHeight, stage2);
-            gacha = new GachaPanel(session, tabAreas[BottomTabBar.Gacha], safeW, panelHeight, stage2);
+            panel = new UpgradePanel(session, tabAreas[BottomTabBar.Grow], safeW, panelHeight, panelState);
+            equip = new EquipmentPanel(session, tabAreas[BottomTabBar.Equip], safeW, panelHeight, panelState);
+            gacha = new GachaPanel(session, tabAreas[BottomTabBar.Gacha], safeW, panelHeight, panelState);
             book = new CollectionPanel(session, tabAreas[BottomTabBar.Book], safeW, panelHeight);
             tabs = new BottomTabBar(rootRt, w, layout.SafeLeft, safeW, layout.SafeBottom, banner);
             tabs.Selected += ShowTab;

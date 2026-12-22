@@ -89,12 +89,25 @@ namespace IdleGame.Presentation
         readonly Text[] amountLabels = new Text[3];
         readonly Text spHeader;
 
-        Tab tab = Tab.Won;
-        BuyAmount amount = BuyAmount.One;
+        readonly PanelUiState state;
 
-        public UpgradePanel(GameSession session, RectTransform parent, float width, float height)
+        /// <summary>고른 목록과 강화 횟수는 화면을 다시 만들어도 남도록 PanelUiState에 둔다.</summary>
+        Tab tab
+        {
+            get => (Tab)state.UpgradeTab;
+            set => state.UpgradeTab = (int)value;
+        }
+
+        BuyAmount amount
+        {
+            get => state.UpgradeAmount;
+            set => state.UpgradeAmount = value;
+        }
+
+        public UpgradePanel(GameSession session, RectTransform parent, float width, float height, PanelUiState state)
         {
             this.session = session;
+            this.state = state;
             var panel = Ui.TopLeft(Ui.Rect(parent, "UpgradePanel"), 0, 0, width, height);
 
             // 목록을 바꾸는 탭 칩 (그림은 24px, 누르는 범위는 머리 줄 32px 전체)
@@ -165,7 +178,7 @@ namespace IdleGame.Presentation
                     topOffset: SpHeaderHeight);
             }
 
-            SetTab(Tab.Won);
+            SetTab(tab);   // 다시 만들었으면 고르던 목록으로
         }
 
         static Ui.ButtonParts Chip(RectTransform parent, string name, string label, UnityAction onClick)

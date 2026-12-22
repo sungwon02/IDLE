@@ -48,7 +48,9 @@ namespace IdleGame.Presentation
         Vector2 lastKill;
         Batch rubyBatch;
         int rubyBatchFrame = -1;
-        int uiRubyFrame = -1;
+        bool rubyBatchFromUi;
+        /// <summary>바로 다음 루비가 뽑기·합성으로 처음 얻은 장비의 도감 루비다 (GameSession.Gain은 EquipmentGained 바로 뒤에 RubyGained를 낸다).</summary>
+        bool uiRubyNext;
 
         /// <summary>
         /// 뽑기·합성으로 처음 얻은 장비의 도감 루비가 날아오를 자리 (GameRoot가 아래 패널 칸을 넘긴다). 처치와 상관없는 루비라
@@ -77,6 +79,8 @@ namespace IdleGame.Presentation
         /// </summary>
         public void Handle(GameEvent e)
         {
+            // 패널에서 날아오르게 하는 표시는 바로 다음 루비 한 번에만 쓴다 (같은 프레임의 첫 클리어·레벨 루비는 처치 자리에서)
+            if (e.Type != GameEventType.RubyGained && e.Type != GameEventType.EquipmentGained) uiRubyNext = false;
             switch (e.Type)
             {
                 case GameEventType.EnemyKilled:
@@ -85,21 +89,25 @@ namespace IdleGame.Presentation
                     break;
                 case GameEventType.EquipmentGained:
                     // 뽑기·합성으로 얻은 장비 바로 뒤에 오는 도감 루비는 아래 패널에서 날아오른다 (드롭은 처치 자리에서)
-                    if ((EquipmentSource)(int)e.Amount2 != EquipmentSource.Drop) uiRubyFrame = Time.frameCount;
+                    uiRubyNext = (EquipmentSource)(int)e.Amount2 != EquipmentSource.Drop && UiSource != null;
                     break;
                 case GameEventType.RubyGained:
-                    // 한 프레임에 루비가 여러 번 들어오면(10회 뽑기의 도감 첫 등록 등) 한 묶음으로 날린다 (화면을 루비로 덮지 않게)
-                    if (rubyBatch != null && rubyBatchFrame == Time.frameCount && !rubyBatch.Arrived)
+                {
+                    bool fromUi = uiRubyNext;
+                    uiRubyNext = false;
+                    // 한 프레임에 같은 자리에서 루비가 여러 번 들어오면(10회 뽑기의 도감 첫 등록 등) 한 묶음으로 날린다 (화면을 루비로 덮지 않게)
+                    if (rubyBatch != null && rubyBatchFrame == Time.frameCount && !rubyBatch.Arrived && rubyBatchFromUi == fromUi)
                     {
                         rubyBatch.Amount += e.Amount;
                     }
                     else
                     {
-                        var from = uiRubyFrame == Time.frameCount && UiSource != null ? CenterOf(UiSource) : lastKill;
-                        rubyBatch = Spawn(true, 3, from, e.Amount);
+                        rubyBatch = Spawn(true, 3, fromUi ? CenterOf(UiSource) : lastKill, e.Amount);
                         rubyBatchFrame = Time.frameCount;
+                        rubyBatchFromUi = fromUi;
                     }
                     break;
+                }
             }
         }
 

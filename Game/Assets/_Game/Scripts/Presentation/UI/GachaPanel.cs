@@ -7,7 +7,7 @@ namespace IdleGame.Presentation
 {
     /// <summary>
     /// "뽑기" 탭 (2단계, 01 §6.6·D79): 1회·10회 뽑기 버튼(루비), 천장까지 남은 횟수, 마지막 결과 10칸, 확률표 창.
-    /// 결과 칸은 등급 색 띠와 이름, 처음 얻은 장비는 NEW 표시. 마지막 결과는 화면을 다시 만들어도 남는다 (Stage2UiState).
+    /// 결과 칸은 등급 색 띠와 이름, 처음 얻은 장비는 NEW 표시. 마지막 결과는 화면을 다시 만들어도 남는다 (PanelUiState).
     /// </summary>
     public sealed class GachaPanel
     {
@@ -17,7 +17,7 @@ namespace IdleGame.Presentation
         static readonly Color CantAfford = new Color32(255, 128, 120, 255);
 
         readonly GameSession session;
-        readonly Stage2UiState state;
+        readonly PanelUiState state;
         readonly Text pity;
         readonly Text empty;
         readonly ItemCell[] cells = new ItemCell[MaxShown];
@@ -37,7 +37,7 @@ namespace IdleGame.Presentation
         List<int> Last => state.GachaLast;
         List<bool> LastNew => state.GachaLastNew;
 
-        public GachaPanel(GameSession session, RectTransform parent, float width, float height, Stage2UiState state)
+        public GachaPanel(GameSession session, RectTransform parent, float width, float height, PanelUiState state)
         {
             this.session = session;
             this.state = state;

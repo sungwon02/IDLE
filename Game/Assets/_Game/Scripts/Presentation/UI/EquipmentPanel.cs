@@ -12,7 +12,7 @@ namespace IdleGame.Presentation
     /// 목록은 가진 적 있는 장비를 높은 순위부터, 그 아래에 아직 얻지 못한 장비("?")를 둔다.
     /// 줄마다 장비 칸·이름·수량·레벨·장착/보유 효과, [장착] 버튼과 [강화] 버튼 (원). 강화 버튼은 성장 탭과 같은 규칙과 연출:
     /// 꾹 누르면 연속 강화, 강화한 순간 줄 금테·아이콘 튀기·"+n"·레벨 금색, 회색에서 초록으로 바뀌는 순간 금테 (05 §3).
-    /// 슬롯·강화 횟수는 화면을 다시 만들어도 남는다 (Stage2UiState).
+    /// 슬롯·강화 횟수는 화면을 다시 만들어도 남는다 (PanelUiState).
     /// </summary>
     public sealed class EquipmentPanel
     {
@@ -47,8 +47,9 @@ namespace IdleGame.Presentation
             public Image CostIcon;
             public HoldRepeat Hold;
             public int Index = -1;
-            /// <summary>버튼을 누른 순간 이 줄이 가리키던 장비 (손을 뗄 때 다르면 클릭을 버린다).</summary>
-            public int PressedIndex = -1;
+            /// <summary>[강화]·[장착]을 누른 순간 이 줄이 가리키던 장비 (손을 뗄 때 다르면 클릭을 버린다). 버튼마다 따로 둔다.</summary>
+            public int PressedEnhance = -1;
+            public int PressedEquip = -1;
             public float CostLayoutScale;
             public string NameFitted;
             public string ValueFitted;
@@ -75,7 +76,7 @@ namespace IdleGame.Presentation
         }
 
         readonly GameSession session;
-        readonly Stage2UiState state;
+        readonly PanelUiState state;
         readonly float width;
         readonly Row[] rows = new Row[EquipmentCatalog.PerSlot];
         readonly Ui.ButtonParts weaponTab;
@@ -87,7 +88,7 @@ namespace IdleGame.Presentation
         readonly ScrollRect scroll;
         readonly List<int> order = new List<int>();
 
-        public EquipmentPanel(GameSession session, RectTransform parent, float width, float height, Stage2UiState state)
+        public EquipmentPanel(GameSession session, RectTransform parent, float width, float height, PanelUiState state)
         {
             this.session = session;
             this.state = state;
@@ -175,14 +176,14 @@ namespace IdleGame.Presentation
             hold.Init(row.Enhance.Button, () => OnEnhance(row));
             hold.Pressed += () =>
             {
-                row.PressedIndex = row.Index;
+                row.PressedEnhance = row.Index;
                 row.RepeatFx = 0;
                 row.PendingCount = 0;
             };
             row.Hold = hold;
             row.Enhance.Button.onClick.AddListener(() =>
             {
-                if (!hold.ConsumeClick() && row.Index == row.PressedIndex) OnEnhance(row);
+                if (!hold.ConsumeClick() && row.Index == row.PressedEnhance) OnEnhance(row);
             });
             Ui.TopRight(row.Enhance.Image.rectTransform, 4, 4, EnhanceButtonWidth, RowHeight - 8);
             row.Enhance.Label.fontSize = 10;
@@ -201,10 +202,10 @@ namespace IdleGame.Presentation
             row.Flash.enabled = false;
 
             row.Equip = UiSkin.Button(row.Root, "Equip", "btn_blue", "장착", null, 12);
-            row.Equip.Image.gameObject.AddComponent<PointerDownRelay>().Down += () => row.PressedIndex = row.Index;
+            row.Equip.Image.gameObject.AddComponent<PointerDownRelay>().Down += () => row.PressedEquip = row.Index;
             row.Equip.Button.onClick.AddListener(() =>
             {
-                if (row.Index >= 0 && row.Index == row.PressedIndex) session.Equip(row.Index);
+                if (row.Index >= 0 && row.Index == row.PressedEquip) session.Equip(row.Index);
             });
             Ui.TopRight(row.Equip.Image.rectTransform, 4 + EnhanceButtonWidth + 4, 9, EquipButtonWidth, 28);
 
@@ -384,6 +385,8 @@ namespace IdleGame.Presentation
                 row.Hold.Stop();
                 row.Known = false;
                 row.FlashLeft = row.RowFlashLeft = row.IconBounceLeft = row.LvGoldLeft = 0;
+                row.PlusAge = -1f;   // 앞 장비의 "+n"이 새 장비 위로 떠오르지 않게
+                row.Plus.gameObject.SetActive(false);
             }
             row.Index = index;
             row.Cell.Set(index, known, false);
