@@ -53,11 +53,13 @@ DRAFT = {
               # 등급별 강화 첫 비용은 문서에 없음 (가정)
               "enh_cost0": [100, 400, 1600, 6400, 25600, 102400], "enh_g": 1.06},
     "gacha": {"grade_p": [0.50, 0.30, 0.14, 0.05, 0.009, 0.001], "tier_p": [0.50, 0.30, 0.15, 0.05],
-              "cost10": 300},
+              "cost10": 300,
+              # D79 천장 (2026-12-22 시뮬레이터에 추가): 마지막 레전더리 이상 뒤 100번째 뽑기는 레전더리 이상을 원래 비율로
+              "pity": 100, "pity_min": 4},
     "ruby": {"start": 300, "stage": 20, "stage10": 100,
              # 아래는 문서에 수치가 없음 (가정)
              "daily": 100, "level_every": 10, "level": 50, "collect": [5, 10, 20, 50, 100, 200]},
-    "drop": {"normal": 0.0001, "boss": 0.01, "grade_p": [0.70, 0.25, 0.05, 0.0, 0.0, 0.0]},
+    "drop": {"normal": 0.0001, "boss": 0.01, "grade_p": [0.75, 0.25, 0.0, 0.0, 0.0, 0.0]},   # D83 (예전 가정 70/25/5)
 }
 
 # ------------------------------------------------------------------ 시뮬레이터 가정 (문서에 아직 없는 값·행동)
@@ -117,6 +119,7 @@ def softmin(a, b, k=SOFTMIN_K):
 class Player:
     def __init__(self, cfg, rng):
         self.cfg, self.rng = cfg, rng
+        self.pity = 0   # 마지막 레전더리 이상 뒤 뽑은 횟수 (D79)
         self.S, self.mile, self.E = cfg["stats"], cfg["milestone"], cfg["equip"]
         self.lv = {k: 0 for k in self.S}
         self.sp = {k: 0 for k in cfg["sp"]}
@@ -317,17 +320,29 @@ class Player:
         self.changed()
 
     def random_item(self, grade_p):
-        g = self.rng.choices(range(6), weights=grade_p)[0]
+        return self.item_of_grade(self.rng.choices(range(6), weights=grade_p)[0])
+
+    def item_of_grade(self, g):
         step = self.rng.choices(range(4), weights=self.cfg["gacha"]["tier_p"])[0]   # 0 = 4단계(낮음)
         return self.rng.choice(["weapon", "armor"]), g * 4 + step
 
     def gacha(self):
+        """10회씩 뽑는다. 천장(D79)은 한 번씩 센다 — GameSession.Gacha·PickAtLeast와 같은 규칙."""
         G = self.cfg["gacha"]
+        pity, low = G.get("pity", 0), G.get("pity_min", 4)
         while self.ruby >= G["cost10"]:
             self.ruby -= G["cost10"]
             self.log["pulls"] += 10
             for _ in range(10):
-                self.gain_item(*self.random_item(G["grade_p"]))
+                self.pity += 1
+                if pity > 0 and self.pity >= pity:
+                    g = self.rng.choices(range(low, 6), weights=G["grade_p"][low:])[0]
+                    self.log["pity"] = self.log.get("pity", 0) + 1
+                else:
+                    g = self.rng.choices(range(6), weights=G["grade_p"])[0]
+                if g >= low:
+                    self.pity = 0
+                self.gain_item(*self.item_of_grade(g))
 
 
 def monster(cfg, s, boss=False):
