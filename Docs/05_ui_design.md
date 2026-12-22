@@ -3,7 +3,7 @@
 > 상태 표기: ✅ 확정 · 📝 제안(확인 필요) · Q번호 = `00_decisions.md`의 미해결 질문
 > 2026-12-16 사용자 요청: "현재 나와 있는 방치형 RPG처럼 UI와 디자인을 퀄리티 높게". 이 문서의 내용은 모두 📝 (실기기·스크린샷 확인 뒤 확정).
 > 그림: `Tools/pixel/ui_v1.py` → `Art/ui/` (UI 키트) · 검토 시트 `Docs/images/ui_kit_v1.png` · 화면 캡처는 PlayMode `ScreenshotTests` (Windows에서 아이폰 크기 화면을 그림으로 뽑음, `02_tech_design.md` §3.7)
-> 결과 화면 (iPhone 17 크기, 2026-12-17에 챕터 배경 v1과 UI 비평 작은 항목 9개를 반영하고 다시 찍음): `Docs/images/ui_v1_main.png` (전투) · `Docs/images/ui_v1_boss.png` (보스전) · `Docs/images/bg_v1_ingame.png` (챕터 10개) · `Docs/images/ui_v1_fx.png` (연출 장면: 엽전이 날아가는 중 · 원 칸 옆 증가량 · 보스 등장 배너 · 보스 체력 잔상) · `Docs/images/ui_v1_fx_upgrade.png` (강화한 줄). 실기기(아이폰)에서는 아직 확인하지 못함 (Q42)
+> 결과 화면 (iPhone 17 크기, 2026-12-17에 챕터 배경 v1과 UI 비평 작은 항목 9개를 반영하고 다시 찍음): `Docs/images/ui_v1_main.png` (전투) · `Docs/images/ui_v1_boss.png` (보스전) · `Docs/images/bg_v1_ingame.png` (챕터 10개) · `Docs/images/ui_v1_fx.png` (연출 장면: 엽전이 날아가는 중 · 원 칸 옆 증가량 · 보스 등장 배너 · 보스 체력 잔상) · `Docs/images/ui_v1_fx_upgrade.png` (강화한 줄). 실기기(아이폰)에서는 아직 확인하지 못함 (D80)
 
 ## 1. 방향
 
