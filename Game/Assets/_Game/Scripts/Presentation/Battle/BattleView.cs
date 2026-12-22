@@ -224,6 +224,7 @@ namespace IdleGame.Presentation
                 case BattlePhase.Fight:
                 {
                     var attack = sheet.Get("attack");
+                    if (attack == null) break;   // 그림에 공격 동작이 없으면 서 있기만 (예외로 화면 갱신이 멈추지 않게)
                     float interval = (float)session.Stats.AttackInterval;
                     float speed = Mathf.Max(1f, attack.Length / (interval * 0.95f));
                     if (hero.Anim.IsPlaying("attack")) break;

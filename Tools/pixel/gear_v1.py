@@ -9,8 +9,9 @@
   0 = 일반4 … 23 = 초월1 — EquipmentCatalog의 순위와 같음)
 - Docs/images/gear_v1_weapons.png   검토용: 무기 24종 (줄 = 등급 일반→초월, 칸 = 4단계 검 · 3단계 도끼 · 2단계 망치 · 1단계 대검),
   칸마다 대기·공격(타격 프레임) 2배
-- Docs/images/gear_v1_icons.png     검토용: 아이콘 48종 3배, 게임과 같은 장비 칸(40×40) 위 (왼쪽 무기 · 오른쪽 방어구,
+- Docs/images/gear_v1_icons.png     검토용: 아이콘 48종 3배, 게임과 같은 장비 칸(40×40, 아이콘 1px 위) 위 (왼쪽 무기 · 오른쪽 방어구,
   줄 = 단계 4→1, 칸 = 등급 일반→초월)
+- Docs/images/gear_v1_preview.png   검토용 움직이는 미리보기 (APNG, 2배): 24종이 공격 5프레임 뒤 대기 자세로 쉼
 
 그리는 방식 (03_art_guide §3): hero_anim.py의 22자세(손 위치·무기 각도)를 그대로 쓰고 무기만 바꿔 프레임마다 새로 찍는다.
 완성된 그림을 돌리거나 늘리지 않는다. 무기는 손 가운데를 원점으로 한 (t, n) 좌표의 도형으로 정의한다:
@@ -580,7 +581,7 @@ class Weapon:
             if self.step == 3:
                 N = (-N[0], -N[1])
             low = self.probe(c, U, N)[3]
-            if low > 127:
+            if low != 127:                    # 위아래 모두 바닥(127)에 맞춘다 (떠 있지도, 파묻히지도 않게)
                 c = (c[0], c[1] - (low - 127))
         self.last_extent = self.probe(c, U, N)
         g = self.local(c, U, N, A.W, A.H)
@@ -591,8 +592,15 @@ class Weapon:
         apply_marks(cv, wctx["local"], name_at, mask_of)
 
 
+def in_frame(box):
+    """무기가 칸 안에 들어가나: 외곽선이 들어갈 1칸을 남기고 x 1~126, 위 1~, 아래는 바닥(127)까지."""
+    x0, y0, x1, y1 = box
+    return x0 >= 1 and y0 >= 1 and x1 <= 126 and y1 <= 127
+
+
 def render_weapon(key):
-    """한 무기의 22프레임 → 시트 저장. 검토용 프레임(대기 1·공격 타격)과 범위 검사 결과를 돌려준다."""
+    """한 무기의 22프레임 → 범위 검사를 통과하면 시트 저장 (통과하지 못하면 예전 파일을 그대로 둠).
+    검토용 프레임(대기 1·공격 타격), 미리보기용 프레임(공격 5 + 대기 1), 범위를 돌려준다."""
     grade, step = key
     w = Weapon(grade, step)
     rendered, extents = [], []
@@ -602,19 +610,17 @@ def render_weapon(key):
             frames.append(A.render(p, weapon=w))
             extents.append(w.last_extent)
         rendered.append((name, frames))
-    cols = max(len(f) for _, f in rendered)
-    sheet = Canvas(cols * A.W, len(rendered) * A.H)
-    for row, (_, frames) in enumerate(rendered):
-        for i, fr in enumerate(frames):
-            sheet.blit(fr, i * A.W, row * A.H)
-    sheet.save(os.path.join(ART_W, f"hero_v2_{w.key}_sheet.png"))
+    box = (min(e[0] for e in extents), min(e[1] for e in extents), max(e[2] for e in extents), max(e[3] for e in extents))
+    if in_frame(box):
+        cols = max(len(f) for _, f in rendered)
+        sheet = Canvas(cols * A.W, len(rendered) * A.H)
+        for row, (_, frames) in enumerate(rendered):
+            for i, fr in enumerate(frames):
+                sheet.blit(fr, i * A.W, row * A.H)
+        sheet.save(os.path.join(ART_W, f"hero_v2_{w.key}_sheet.png"))
     frames = dict(rendered)
-    x0 = min(e[0] for e in extents)
-    y0 = min(e[1] for e in extents)
-    x1 = max(e[2] for e in extents)
-    y1 = max(e[3] for e in extents)
-    return dict(key=key, label=w.label, file=f"hero_v2_{w.key}_sheet.png", box=(x0, y0, x1, y1),
-                idle=frames["idle"][0], attack=frames["attack"][2])
+    return dict(key=key, label=w.label, file=f"hero_v2_{w.key}_sheet.png", box=box,
+                idle=frames["idle"][0], attack=frames["attack"][2], loop=list(frames["attack"]) + [frames["idle"][0]])
 
 
 # ================================================================ 아이콘 (32×32)
@@ -938,7 +944,7 @@ def icon_cell(icon, grade, size=40):
     """게임의 장비 칸과 같은 모양: 칸 틀 + 가운데 아이콘 + 아래 등급 색 띠 2px."""
     cell = slot_cell(size)
     off = (size - ICON) // 2
-    cell.blit(icon, off, off)
+    cell.blit(icon, off, off - 1)          # 게임(ItemCell)처럼 1px 위: 아이콘 맨 아래 줄이 등급 띠에 가려지지 않게
     for x in range(3, size - 3):
         for y in (size - 5, size - 4):
             cell.set(x, y, GRADE_UI[grade])
@@ -980,6 +986,23 @@ def review_weapons(results):
     return cv
 
 
+def review_preview(results):
+    """움직이는 미리보기 (APNG, 2배): 줄 = 등급, 칸 = 검·도끼·망치·대검. 공격 5프레임(90·70·60·100·120ms) 뒤 대기 자세로 560ms 쉼."""
+    sc, x0, y0, cw, ch, gap = 2, 28, 34, 100, 94, 6
+    durs = [90, 70, 60, 100, 120, 560]
+    W = 4 * (cw * sc) + 3 * gap
+    H = 6 * (ch * sc) + 5 * gap
+    cells = {r["key"]: [A.stage_cell(fr, x0, y0, cw, ch, sc) for fr in r["loop"]] for r in results}
+    out = []
+    for f in range(len(durs)):
+        cv = Canvas(W, H, SHEET_BG + (255,))
+        for (g, s), frames in cells.items():
+            col = (4, 3, 2, 1).index(s)
+            cv.blit(frames[f], col * (cw * sc + gap), g * (ch * sc + gap))
+        out.append(cv)
+    return A.apng_bytes(out, durs)
+
+
 def main():
     os.makedirs(ART_W, exist_ok=True)
     os.makedirs(ART_I, exist_ok=True)
@@ -990,10 +1013,10 @@ def main():
     for r in results:
         x0, y0, x1, y1 = r["box"]
         print(f"{r['file']:<36} {r['label']:<8} 범위 x {x0}-{x1}, y {y0}-{y1}")
-        if x0 < 1 or y0 < 1 or x1 > 126 or y1 > 127:
+        if not in_frame(r["box"]):
             bad.append(r["file"])
     if bad:
-        print("캔버스 밖으로 나가는 무기:", bad)
+        print("캔버스 밖으로 나가는 무기 (이 시트들은 저장하지 않음):", bad)
         sys.exit(1)
 
     # 아이콘 시트: 1줄 무기 · 2줄 방어구, 칸 = 순위 (0 = 일반4 … 23 = 초월1)
@@ -1022,7 +1045,10 @@ def main():
 
     review_weapons(results).save(os.path.join(DOCS_IMG, "gear_v1_weapons.png"))
     review_icons(weapons, armors).save(os.path.join(DOCS_IMG, "gear_v1_icons.png"))
-    print("완료: 무기 시트 24장, 아이콘 48종, 검토 그림 2장")
+    data = review_preview(results)
+    with open(os.path.join(DOCS_IMG, "gear_v1_preview.png"), "wb") as f:
+        f.write(data)
+    print("완료: 무기 시트 24장, 아이콘 48종, 검토 그림 3장 (미리보기", len(data) // 1024, "KB)")
 
 
 ARMOR_NAMES = ["천 옷", "가죽 조끼", "징 가죽 갑옷", "쇠 흉갑",

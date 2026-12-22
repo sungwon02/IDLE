@@ -166,30 +166,71 @@ namespace IdleGame.Presentation
             heroMeta = heroMeta ?? LoadMeta(HeroDir + "/hero_v2_anim");
             string file = $"hero_v2_{EquipmentCatalog.GradeKey(EquipmentCatalog.GradeOf(weaponIndex))}_{EquipmentCatalog.StepOf(weaponIndex)}_sheet.png";
             string path = HeroWeaponDir + "/" + System.IO.Path.GetFileNameWithoutExtension(file);
-            if (heroWeaponPath != null && heroWeaponPath != path && Cache.TryGetValue(heroWeaponPath, out var old))
+            if (Cache.TryGetValue(path, out var sheet)) return sheet;
+            // 새 시트를 다 만든 뒤에만 앞의 무기 시트를 내려놓는다 (만들다 실패해도 지금 그림을 지우지 않게)
+            sheet = LoadWeaponSheet(path);
+            KeepOnlyWeaponSheet(sheet != null ? path : null);
+            if (sheet == null) return Hero();
+            Cache[path] = sheet;
+            return sheet;
+        }
+
+        /// <summary>캐시에 둔 무기 시트를 keep 하나만 남기고 내려놓는다 (keep이 null이면 모두).</summary>
+        static void KeepOnlyWeaponSheet(string keep)
+        {
+            if (heroWeaponPath != null && heroWeaponPath != keep && Cache.TryGetValue(heroWeaponPath, out var old))
             {
                 Cache.Remove(heroWeaponPath);
                 old.Release();
             }
-            heroWeaponPath = path;
-            if (Cache.TryGetValue(path, out var sheet)) return sheet;
-            // PNG 그대로 넣은 것(.bytes)을 풀어 쓴다 (ProjectSetup.ArtCopies의 asBytes: 앱 크기를 줄이려고)
+            heroWeaponPath = keep;
+        }
+
+        /// <summary>
+        /// PNG 그대로 넣은 무기 시트(.bytes, ProjectSetup.ArtCopies의 asBytes — 앱 크기를 줄이려고)를 풀어 자른다.
+        /// 파일이 없거나, 풀리지 않거나, 기본 시트의 칸 배치보다 작으면 경고만 남기고 null (부르는 쪽이 기본 칼 그림을 씀).
+        /// </summary>
+        static SpriteSheet LoadWeaponSheet(string path)
+        {
             var png = Resources.Load<TextAsset>(path);
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = path };
-            if (png == null || !tex.LoadImage(png.bytes, true))
+            if (png == null)
             {
                 Debug.LogWarning("[ArtLibrary] 무기를 든 용사 그림 없음: Resources/" + path + ".bytes — 기본 칼 그림을 씀");
-                UnityEngine.Object.Destroy(tex);
-                if (png != null) Resources.UnloadAsset(png);
-                heroWeaponPath = null;
-                return Hero();
+                return null;
             }
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = path };
+            bool decoded = tex.LoadImage(png.bytes, true);
             Resources.UnloadAsset(png);
+            int needW = 0, needH = 0;
+            foreach (var a in heroMeta.animations)
+            {
+                needW = Math.Max(needW, a.frames * heroMeta.cell[0]);
+                needH = Math.Max(needH, (a.row + 1) * heroMeta.cell[1]);
+            }
+            if (!decoded || tex.width < needW || tex.height < needH)
+            {
+                Debug.LogWarning($"[ArtLibrary] 무기를 든 용사 그림을 쓸 수 없음 ({path}: {tex.width}×{tex.height}, 필요 {needW}×{needH}) — 기본 칼 그림을 씀");
+                DestroyTexture(tex);
+                return null;
+            }
             tex.filterMode = FilterMode.Point;
             tex.wrapMode = TextureWrapMode.Clamp;
-            sheet = SpriteSheet.Create(path, tex, heroMeta, ownsTexture: true);
-            Cache[path] = sheet;
-            return sheet;
+            try
+            {
+                return SpriteSheet.Create(path, tex, heroMeta, ownsTexture: true);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ArtLibrary] 무기를 든 용사 그림을 자르지 못함 ({path}): {ex.Message} — 기본 칼 그림을 씀");
+                DestroyTexture(tex);
+                return null;
+            }
+        }
+
+        static void DestroyTexture(Texture2D tex)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(tex);
+            else UnityEngine.Object.DestroyImmediate(tex);
         }
 
         public static SpriteSheet Monster(string species, bool alt)
