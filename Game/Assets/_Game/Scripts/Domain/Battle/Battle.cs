@@ -55,6 +55,13 @@ namespace IdleGame.Domain
         public int Kills { get; private set; }
         public double HeroHp { get; private set; }
         public double HeroMaxHp { get; private set; }
+
+        /// <summary>
+        /// 최대 체력이 줄어 지금 체력이 0 아래로 내려갈 만큼이었을 때, 0 아래로 내려간 양 (2단계: 약한 방어구로 바꿀 때).
+        /// 다시 강한 방어구로 바꾸면 이 빚부터 갚으므로 장비를 바꾸기만으로는 체력이 회복되지 않는다 (D41). 체력을 가득 채울 때 0.
+        /// 빚이 있는 동안 체력은 0으로 보이고, 다음에 맞으면 쓰러진다 (예전처럼).
+        /// </summary>
+        double hpDebt;
         public double HeroTimeToHit { get; private set; }
         public double EnemyTimeToHit { get; private set; }
         public double EnemyAttackInterval { get; private set; }
@@ -69,7 +76,8 @@ namespace IdleGame.Domain
         internal Battle(GameSession session)
         {
             s = session;
-            HeroMaxHp = HeroHp = s.Stats.Hp;
+            HeroMaxHp = s.Stats.Hp;
+            FillHp();
             StartTravel();
         }
 
@@ -106,8 +114,19 @@ namespace IdleGame.Domain
         internal void OnStatsChanged(StatSheet before, StatSheet after)
         {
             HeroMaxHp = after.Hp;
-            // 강화한 체력만큼 지금 체력도 늘린다 (가득 채우지는 않음 — 회복 없음, D41)
-            if (Phase != BattlePhase.Dead) HeroHp = Math.Min(HeroMaxHp, Math.Max(0, HeroHp + (after.Hp - before.Hp)));
+            if (Phase == BattlePhase.Dead) return;
+            // 강화한 체력만큼 지금 체력도 늘린다 (가득 채우지는 않음 — 회복 없음, D41).
+            // 줄어든 만큼은 빼되 0 아래로 내려간 양은 빚으로 남긴다 (약한 방어구 ↔ 강한 방어구를 바꿔 가며 회복하지 못하게)
+            double hp = Math.Min(HeroMaxHp, HeroHp - hpDebt + (after.Hp - before.Hp));
+            hpDebt = hp < 0 ? -hp : 0;
+            HeroHp = Math.Max(0, hp);
+        }
+
+        /// <summary>체력을 가득 채운다 (새 스테이지·보스 도전·다시 시작).</summary>
+        void FillHp()
+        {
+            HeroHp = HeroMaxHp;
+            hpDebt = 0;
         }
 
         double StepFight(double dt)
@@ -159,7 +178,7 @@ namespace IdleGame.Domain
             {
                 s.ClearStage();
                 Kills = 0;
-                HeroHp = HeroMaxHp; // 새 스테이지는 체력 가득으로 시작
+                FillHp(); // 새 스테이지는 체력 가득으로 시작
                 failStatsVersion = int.MinValue;
             }
             else
@@ -177,6 +196,7 @@ namespace IdleGame.Domain
             if (HeroHp > HeroMaxHp * 1e-9) return;
 
             HeroHp = 0;
+            hpDebt = 0;
             bool boss = Enemy.IsBoss;
             s.Emit(GameEvent.HeroDied(boss));
             if (boss) FailBoss(BossFailReason.Hp);
@@ -216,7 +236,7 @@ namespace IdleGame.Domain
             EnemyTimeToHit = EnemyAttackInterval;
             if (boss)
             {
-                HeroHp = HeroMaxHp; // D48: 보스 도전은 체력 가득으로 시작
+                FillHp(); // D48: 보스 도전은 체력 가득으로 시작
                 BossTimeLeft = cfg.Boss.TimeLimit;
             }
             s.Emit(GameEvent.EnemySpawned(boss));
@@ -225,7 +245,7 @@ namespace IdleGame.Domain
         void RestartStage()
         {
             Kills = 0;
-            HeroHp = HeroMaxHp;
+            FillHp();
             Enemy = null;
             s.Emit(GameEvent.StageRestarted(s.Player.CurrentStage));
             StartTravel();

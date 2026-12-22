@@ -29,6 +29,17 @@ namespace IdleGame.Domain
     /// </summary>
     public static class StatCalculator
     {
+        /// <summary>after가 before보다 오른 스탯이 하나라도 있나 (공격 속도는 빨라진 것). before가 없으면 true.</summary>
+        public static bool AnyIncrease(StatSheet before, StatSheet after)
+        {
+            if (before == null) return true;
+            static bool Up(double a, double b) => b > a + Math.Abs(a) * 1e-12;
+            return Up(before.Atk, after.Atk) || Up(before.Hp, after.Hp) || Up(before.CritRate, after.CritRate)
+                   || Up(before.CritDmg, after.CritDmg) || Up(before.AtkSpeed, after.AtkSpeed)
+                   || Up(before.MoveSpeed, after.MoveSpeed) || Up(before.WonGain, after.WonGain)
+                   || Up(before.ExpGain, after.ExpGain);
+        }
+
         public static StatSheet Compute(BalanceConfig cfg, PlayerState p)
         {
             double V(StatId id) => WonStatMath.Value(cfg.WonStat(id), p.WonStatLevels[(int)id]);

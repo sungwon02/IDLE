@@ -184,6 +184,148 @@ namespace IdleGame.Tests
             Assert.AreEqual(0.009 / 0.010, EquipmentMath.PityGradeChance(g, EquipmentCatalog.Legendary), 1e-12, "레전더리 90%");
         }
 
+        /// <summary>02 §3.5: 100만 회 뽑아 실제 결과가 확률표(EquipmentMath.GachaChance, 확률표 창과 같은 값)와 허용 범위 안에서 맞는지 (천장은 끔).</summary>
+        [Test]
+        public void Gacha_MillionPulls_MatchTheRatesTable()
+        {
+            var cfg = TestUtil.LoadBalance(c => c.Equipment.Gacha.PityCount = 0);
+            var s = Session(cfg, new SystemRandom(20261222));
+            const int calls = 100000;   // 10회 뽑기 × 10만 번 = 100만 회
+            s.Player.Wallet.AddRubyFree(cfg.Equipment.Gacha.Cost10 * calls, "Test", new FixedTime().UtcNow);
+            var counts = new long[EquipmentCatalog.Count];
+            var got = new List<int>(10);
+            var drain = new List<GameEvent>();
+            for (int i = 0; i < calls; i++)
+            {
+                got.Clear();
+                if (!s.Gacha(10, got)) Assert.Fail("루비 부족: " + i);
+                foreach (int index in got) counts[index]++;
+                if ((i & 1023) == 0)
+                {
+                    drain.Clear();
+                    s.DrainEvents(drain);
+                }
+            }
+            const double n = calls * 10.0;
+            for (int i = 0; i < EquipmentCatalog.Count; i++)
+            {
+                double p = EquipmentMath.GachaChance(cfg.Equipment, i);
+                double tolerance = 5 * Math.Sqrt(p * (1 - p) / n) + 1e-7;   // 5 표준편차
+                Assert.AreEqual(p, counts[i] / n, tolerance, EquipmentCatalog.Id(i));
+            }
+        }
+
+        /// <summary>D79: 10회 뽑기 안에서도 한 번씩 세고, 천장은 그 10회 중간에서도 터진다.</summary>
+        [Test]
+        public void Pity_FiresInsideATenPull_AndCountsEveryPull()
+        {
+            var cfg = TestUtil.LoadBalance();
+            var g = cfg.Equipment.Gacha;
+            var s = Session(cfg, new SequenceRandom(0.0));   // 천장이 아니면 늘 일반
+            s.Player.Wallet.AddRubyFree(1000, "Test", new FixedTime().UtcNow);
+            s.Equipment.GachaPity = g.PityCount - 5;          // 이번 10회의 5번째가 천장째 뽑기
+            var got = new List<int>();
+            Assert.IsTrue(s.Gacha(10, got));
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.AreEqual(i == 4, EquipmentCatalog.GradeOf(got[i]) >= g.PityMinGrade, $"{i + 1}번째 결과");
+            }
+            Assert.AreEqual(5, s.Equipment.GachaPity, "천장 뒤 남은 5번을 다시 센다");
+            var events = new List<GameEvent>();
+            s.DrainEvents(events);
+            Assert.IsTrue(events.Find(e => e.Type == GameEventType.GachaPulled).Flag, "천장이 터졌다는 표시");
+        }
+
+        /// <summary>드롭은 전투 한 걸음 중에 생기지만, 그 Tick이 끝날 때 스탯에 반영된다.</summary>
+        [Test]
+        public void ArmorDrop_RaisesHpByTheEndOfTheTick()
+        {
+            var cfg = TestUtil.LoadBalance(c =>
+            {
+                c.Equipment.Drop.MonsterChance = 1;
+                c.Equipment.Drop.GradeRates = new[] { 1.0, 0, 0, 0, 0, 0 };
+            });
+            var s = Session(cfg, new SequenceRandom(0.99));   // 드롭 슬롯 0.99 → 방어구
+            double hp = s.Stats.Hp;
+            var events = new List<GameEvent>();
+            for (int i = 0; i < 2000 && !events.Exists(e => e.Type == GameEventType.EquipmentGained); i++)
+            {
+                s.Tick(0.05);
+                s.DrainEvents(events);
+            }
+            var drop = events.Find(e => e.Type == GameEventType.EquipmentGained);
+            Assert.AreEqual(GameEventType.EquipmentGained, drop.Type, "드롭이 일어나지 않음");
+            Assert.AreEqual(EquipSlot.Armor, EquipmentCatalog.SlotOf(drop.Int));
+            Assert.Greater(s.Stats.Hp, hp, "드롭으로 생긴 방어구가 같은 Tick 끝에 체력에 반영됨");
+        }
+
+        [Test]
+        public void SynthesisIntoANewKind_RegistersItAndPaysCollectionRubies()
+        {
+            var cfg = TestUtil.LoadBalance();
+            var s = Session(cfg, new SequenceRandom(0.99));
+            s.Equipment.Add(W(0, 4), 5);
+            Assert.IsTrue(s.Equip(W(0, 4)));
+            long ruby = s.Player.Wallet.Ruby;
+            Assert.AreEqual(1, s.Synthesize(W(0, 4)));
+            Assert.IsTrue(s.Equipment.Registered[W(0, 3)]);
+            Assert.AreEqual(ruby + cfg.Equipment.CollectionRuby[0], s.Player.Wallet.Ruby, "합성으로 처음 얻어도 도감 루비");
+        }
+
+        /// <summary>
+        /// 검토(2026-12-22): 전투 중 약한 방어구 ↔ 강한 방어구를 바꿔 가며 체력을 채우던 버그. 0 아래로 내려간 만큼은 빚으로 남아
+        /// 다시 바꿔도 같은 체력으로 돌아온다 (D41 회복 없음).
+        /// </summary>
+        [Test]
+        public void ArmorSwapMidFight_NeverHeals()
+        {
+            var cfg = TestUtil.LoadBalance();
+            var p = PlayerState.NewGame(cfg, new FixedTime().UtcNow);
+            p.AutoBoss = false;   // 보스 도전으로 체력이 다시 차지 않게
+            var s = Session(cfg, new SequenceRandom(0.99), p);
+            int strong = EquipmentCatalog.Index(EquipSlot.Armor, 4, 1);   // 레전더리 1
+            int weak = EquipmentCatalog.Index(EquipSlot.Armor, 0, 4);     // 일반 4
+            s.Equipment.Add(strong);
+            s.Equipment.Add(weak);
+            Assert.IsTrue(s.Equip(weak));
+            double weakMax = s.Battle.HeroMaxHp;
+            Assert.IsTrue(s.Equip(strong));
+            double gap = s.Battle.HeroMaxHp - weakMax;
+            // 약한 갑옷으로 바꾸면 0 아래로 내려갈 만큼 맞을 때까지 싸운다
+            for (int i = 0; i < 100000 && s.Battle.HeroHp > gap - 20; i++) s.Tick(0.05);
+            double hp = s.Battle.HeroHp;
+            Assert.AreNotEqual(BattlePhase.Dead, s.Battle.Phase);
+            Assert.That(hp, Is.GreaterThan(0).And.LessThan(gap - 10));
+
+            Assert.IsTrue(s.Equip(weak));
+            Assert.AreEqual(0, s.Battle.HeroHp, 1e-9, "약한 갑옷: 0 아래로 내려간 만큼은 빚으로 남는다");
+            Assert.IsTrue(s.Equip(strong));
+            Assert.AreEqual(hp, s.Battle.HeroHp, 1e-6, "다시 바꿔도 회복되지 않는다 (D41)");
+        }
+
+        /// <summary>검토(2026-12-22): 보스 자동 재도전 기준(StatsVersion)은 스탯이 오를 때만 바뀐다 (01 §11.1).</summary>
+        [Test]
+        public void BossRetryVersion_ChangesOnlyWhenAStatRises()
+        {
+            var cfg = TestUtil.LoadBalance();
+            var s = Session(cfg, new SequenceRandom(0.0));   // 뽑기: 늘 일반 4단계 무기
+            s.Player.Wallet.AddRubyFree(1000, "Test", new FixedTime().UtcNow);
+            int v0 = s.StatsVersion;
+            Assert.IsTrue(s.Gacha(1));
+            Assert.AreEqual(W(0, 4), s.Equipment.Equipped(EquipSlot.Weapon), "빈 슬롯이라 바로 장착");
+            int v1 = s.StatsVersion;
+            Assert.Greater(v1, v0, "새 장비로 공격력이 오름");
+            Assert.IsTrue(s.Gacha(1));
+            Assert.AreEqual(v1, s.StatsVersion, "중복 장비: 스탯이 그대로면 그대로");
+
+            s.Equipment.Add(W(2, 1));
+            Assert.IsTrue(s.Equip(W(2, 1)));
+            int v2 = s.StatsVersion;
+            Assert.Greater(v2, v1, "강한 무기 장착");
+            Assert.IsTrue(s.Equip(W(0, 4)));
+            Assert.AreEqual(v2, s.StatsVersion, "약한 무기로 바꾸면 그대로");
+        }
+
         // ------------------------------------------------------------ 강화·장착·스탯
 
         [Test]
