@@ -155,6 +155,14 @@ namespace IdleGame.Presentation
 
         public void Handle(GameEvent e)
         {
+            if (e.Type == GameEventType.GachaPulled)
+            {
+                // 뽑기는 루비를 쓰고 도감 루비를 받는 일이 한 번에 일어난다: 쓴 만큼 먼저 내리고(쓰는 건 바로),
+                // 받은 루비는 날아와 닿을 때 "+N"과 함께 올린다 (05 §3 획득 연출, 2단계 검토 CRIT-2)
+                ruby.Counter.SetTarget(System.Math.Max(0, ruby.Counter.Shown - e.Amount));
+                Ui.SetText(ruby.Value, Format(ruby));
+                return;
+            }
             if (e.Type != GameEventType.LevelUp) return;
             badgeBounce = BadgeBounceTime;
             expFlash = ExpFlashTime;

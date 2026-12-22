@@ -42,6 +42,12 @@ namespace IdleGame.Presentation
     /// <summary>장비 칸 하나: 아이콘 칸(slot) + 아래 등급 색 띠 2px + 아래 이름 + 오른쪽 위 NEW 표시.</summary>
     public sealed class ItemCell
     {
+        /// <summary>
+        /// 아이콘을 칸 가운데보다 1px 위에 둔다: 32×32 아이콘의 맨 아래 줄(손잡이 끝 외곽선)이 40px 칸의 등급 띠(아래 3~4px)에
+        /// 가려지지 않게 (2단계 검토). 44px 칸에서도 위 테두리에 닿지 않는다.
+        /// </summary>
+        const float IconLift = 1;
+
         public readonly RectTransform Root;
         readonly Image frame;
         readonly Image icon;
@@ -59,7 +65,7 @@ namespace IdleGame.Presentation
             var irt = icon.rectTransform;
             irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
             irt.pivot = new Vector2(0.5f, 0.5f);
-            irt.anchoredPosition = Vector2.zero;
+            irt.anchoredPosition = new Vector2(0, IconLift);
             band = Ui.Box(frame.rectTransform, "Band", Color.white);
             Ui.BottomLeft(band.rectTransform, 3, 3, slotSize - 6, 2);
             unknown = Ui.Label(frame.rectTransform, "Unknown", 14, Ui.SubText, TextAnchor.MiddleCenter, bold: true);
@@ -100,6 +106,16 @@ namespace IdleGame.Presentation
         public void SetActive(bool on)
         {
             if (Root.gameObject.activeSelf != on) Root.gameObject.SetActive(on);
+        }
+
+        bool bounced;
+
+        /// <summary>강화한 순간 아이콘을 2px 튀긴다 (05 §3, 장비 탭).</summary>
+        public void SetBounce(bool up)
+        {
+            if (bounced == up) return;
+            bounced = up;
+            icon.rectTransform.anchoredPosition = new Vector2(0, IconLift + (up ? 2 : 0));
         }
     }
 }

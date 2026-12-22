@@ -212,9 +212,33 @@ namespace IdleGame.Tests
             rt.Release();
         }
 
-        /// <summary>2단계 탭 화면 (뽑기 10회 결과 · 장비 목록 · 도감)을 찍는다.</summary>
+        /// <summary>2단계 탭 화면 (뽑기 10회 결과 · 장비 목록 · 도감 · 확률표)을 찍는다.</summary>
         [UnityTest]
-        public IEnumerator CaptureStage2Tabs()
+        public IEnumerator CaptureStage2Tabs() => CaptureTabs("", Width, Height);
+
+        /// <summary>
+        /// 작은 화면에서 2단계 탭 (아이폰 SE 2·3세대 750×1334, 배율 2 → 논리 375×667, 상태 표시줄 20).
+        /// 파일 이름 앞에 se_가 붙는다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CaptureStage2TabsSmall()
+        {
+            ScreenLayout.Override = (750, 1334, new Rect(0, 0, 750, 1334 - 20 * 2));
+            return CaptureTabs("se_", 750, 1334);
+        }
+
+        /// <summary>
+        /// 지원하는 가장 작은 화면에서 2단계 탭 (1080×1920, 배율 3 → 논리 360×640, 안전 영역 없음 — 02 §3.6의 최소 크기).
+        /// 파일 이름 앞에 min_이 붙는다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CaptureStage2TabsMin()
+        {
+            ScreenLayout.Override = (1080, 1920, new Rect(0, 0, 1080, 1920));
+            return CaptureTabs("min_", 1080, 1920);
+        }
+
+        IEnumerator CaptureTabs(string prefix, int width, int height)
         {
             string outDir = Environment.GetEnvironmentVariable("IDLE_SCREENSHOT_DIR");
             if (string.IsNullOrEmpty(outDir))
@@ -229,7 +253,7 @@ namespace IdleGame.Tests
             var root = UnityEngine.Object.FindFirstObjectByType<GameRoot>();
             Assert.IsNotNull(root?.Session, "게임 시작 실패");
             var cam = Camera.main;
-            var rt = new RenderTexture(Width, Height, 24) { filterMode = FilterMode.Point };
+            var rt = new RenderTexture(width, height, 24) { filterMode = FilterMode.Point };
             cam.targetTexture = rt;
 
             var s = root.Session;
@@ -242,16 +266,22 @@ namespace IdleGame.Tests
             Assert.IsNotNull(ten, "10회 뽑기 버튼 없음");
             ten.onClick.Invoke();
             for (int i = 0; i < 3; i++) yield return null;
-            Save(cam, rt, Path.Combine(outDir, "tab_gacha.png"));
+            Save(cam, rt, Path.Combine(outDir, prefix + "tab_gacha.png"));
 
             for (int i = 0; i < 3; i++) s.Gacha(10);   // 합성할 거리를 만든다
             root.SelectTab(BottomTabBar.Equip);
             for (int i = 0; i < 3; i++) yield return null;
-            Save(cam, rt, Path.Combine(outDir, "tab_equip.png"));
+            Save(cam, rt, Path.Combine(outDir, prefix + "tab_equip.png"));
 
             root.SelectTab(BottomTabBar.Book);
             for (int i = 0; i < 3; i++) yield return null;
-            Save(cam, rt, Path.Combine(outDir, "tab_book.png"));
+            Save(cam, rt, Path.Combine(outDir, prefix + "tab_book.png"));
+            // 도감 맨 아래 (첫 등록 루비 각주가 줄바꿈되는지)
+            var bookScroll = GameObject.Find("CollectionPanel")?.GetComponentInChildren<UnityEngine.UI.ScrollRect>();
+            Assert.IsNotNull(bookScroll, "도감 스크롤 없음");
+            bookScroll.verticalNormalizedPosition = 0f;
+            for (int i = 0; i < 3; i++) yield return null;
+            Save(cam, rt, Path.Combine(outDir, prefix + "tab_book_end.png"));
 
             // 확률표 창 (48종 확률 표)
             root.SelectTab(BottomTabBar.Gacha);
@@ -260,7 +290,7 @@ namespace IdleGame.Tests
             Assert.IsNotNull(rates, "확률표 버튼 없음");
             rates.onClick.Invoke();
             for (int i = 0; i < 3; i++) yield return null;
-            Save(cam, rt, Path.Combine(outDir, "tab_rates.png"));
+            Save(cam, rt, Path.Combine(outDir, prefix + "tab_rates.png"));
 
             cam.targetTexture = null;
             rt.Release();

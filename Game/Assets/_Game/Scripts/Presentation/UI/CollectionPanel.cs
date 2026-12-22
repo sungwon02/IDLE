@@ -39,7 +39,8 @@ namespace IdleGame.Presentation
             float colW = Mathf.Floor((width - 12) / EquipmentCatalog.GradeCount);
             float rowH = Cell + CellGapY;
             float sectionH = 20 + EquipmentCatalog.StepsPerGrade * rowH;
-            var content = Ui.TopLeft(Ui.Rect(viewport, "Content"), 0, 0, width, sectionH * 2 + 40);
+            const float noteH = 56;   // 10px 글씨 4줄 (가로 360에서 줄바꿈)
+            var content = Ui.TopLeft(Ui.Rect(viewport, "Content"), 0, 0, width, sectionH * 2 + 4 + noteH + 6);
             var scroll = viewport.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = viewport;
             scroll.content = content;
@@ -69,7 +70,8 @@ namespace IdleGame.Presentation
             }
 
             var note = Ui.Label(content, "Note", 10, Ui.SubText, TextAnchor.UpperLeft);
-            Ui.TopLeft(note.rectTransform, 12, sectionH * 2 + 4, width - 24, 30);
+            note.horizontalOverflow = HorizontalWrapMode.Wrap;   // 가로 360·375에서 오른쪽이 잘리지 않게 (검토 UI F4)
+            Ui.TopLeft(note.rectTransform, 12, sectionH * 2 + 4, width - 24, noteH);
             var r = session.Config.Equipment.CollectionRuby;
             note.text = $"처음 등록하면 루비: 일반 {r[0]} · 희귀 {r[1]} · 에픽 {r[2]} · 유니크 {r[3]} · 레전더리 {r[4]} · 초월 {r[5]}\n" +
                         "보유 효과는 등록된 장비마다 한 번 적용되고, 합성으로 수량이 0이 되어도 남아요";

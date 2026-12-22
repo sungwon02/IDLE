@@ -48,6 +48,13 @@ namespace IdleGame.Presentation
         Vector2 lastKill;
         Batch rubyBatch;
         int rubyBatchFrame = -1;
+        int uiRubyFrame = -1;
+
+        /// <summary>
+        /// 뽑기·합성으로 처음 얻은 장비의 도감 루비가 날아오를 자리 (GameRoot가 아래 패널 칸을 넘긴다). 처치와 상관없는 루비라
+        /// 적이 쓰러진 자리(또는 아직 처치가 없으면 화면 왼쪽 아래 구석)에서 날지 않게 한다 (2단계 검토 UI F5).
+        /// </summary>
+        public RectTransform UiSource;
 
         /// <param name="layer">월드와 같은 좌표(논리 픽셀, 왼쪽 아래 0)를 쓰는 맨 위 UI 층.</param>
         public RewardFx(RectTransform layer, HudView hud, BattleView view)
@@ -58,6 +65,7 @@ namespace IdleGame.Presentation
             // 엽전·루비는 자기 층 안에 둔다: 피해 숫자(FloatingTexts)는 뜰 때마다 맨 위로 올라가므로 날아오르는 엽전이 숫자를 가리지 않는다.
             // 층은 layer를 꽉 채워서, 왼쪽 아래 기준 좌표가 layer와 같다
             pieces = Ui.Stretch(Ui.Rect(layer, "RewardFx"));
+            lastKill = view.HeroHead;   // 처치가 아직 없을 때도 전투 영역 안에서 날아오르게
         }
 
         /// <summary>날고 있는 개수 (테스트·화면 캡처용).</summary>
@@ -75,6 +83,10 @@ namespace IdleGame.Presentation
                     lastKill = view.EnemyHead;
                     if (e.Amount > 0) Spawn(false, e.Flag ? 6 : 3, lastKill, e.Amount);
                     break;
+                case GameEventType.EquipmentGained:
+                    // 뽑기·합성으로 얻은 장비 바로 뒤에 오는 도감 루비는 아래 패널에서 날아오른다 (드롭은 처치 자리에서)
+                    if ((EquipmentSource)(int)e.Amount2 != EquipmentSource.Drop) uiRubyFrame = Time.frameCount;
+                    break;
                 case GameEventType.RubyGained:
                     // 한 프레임에 루비가 여러 번 들어오면(10회 뽑기의 도감 첫 등록 등) 한 묶음으로 날린다 (화면을 루비로 덮지 않게)
                     if (rubyBatch != null && rubyBatchFrame == Time.frameCount && !rubyBatch.Arrived)
@@ -83,7 +95,8 @@ namespace IdleGame.Presentation
                     }
                     else
                     {
-                        rubyBatch = Spawn(true, 3, lastKill, e.Amount);
+                        var from = uiRubyFrame == Time.frameCount && UiSource != null ? CenterOf(UiSource) : lastKill;
+                        rubyBatch = Spawn(true, 3, from, e.Amount);
                         rubyBatchFrame = Time.frameCount;
                     }
                     break;
@@ -125,9 +138,11 @@ namespace IdleGame.Presentation
         }
 
         /// <summary>HUD 재화 칸 아이콘의 가운데 (이 층의 좌표).</summary>
-        Vector2 TargetOf(bool ruby)
+        Vector2 TargetOf(bool ruby) => CenterOf(ruby ? hud.RubyIcon : hud.WonIcon);
+
+        /// <summary>UI 칸의 가운데 (이 층의 좌표).</summary>
+        Vector2 CenterOf(RectTransform rt)
         {
-            var rt = ruby ? hud.RubyIcon : hud.WonIcon;
             rt.GetWorldCorners(corners);
             return layer.InverseTransformPoint((corners[0] + corners[2]) * 0.5f);
         }

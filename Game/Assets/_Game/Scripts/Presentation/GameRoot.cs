@@ -48,6 +48,8 @@ namespace IdleGame.Presentation
         CollectionPanel book;
         RectTransform[] tabAreas;
         int currentTab = BottomTabBar.Grow;
+        /// <summary>화면을 다시 만들어도 남겨 둘 2단계 탭 상태 (마지막 뽑기 결과, 장비 탭 슬롯·강화 횟수).</summary>
+        readonly Stage2UiState stage2 = new Stage2UiState();
         DevPanel dev;
         FloatingTexts floats;
         Banner banner;
@@ -139,6 +141,7 @@ namespace IdleGame.Presentation
                 battle.Handle(e);
                 hud.Handle(e);
                 panel.Handle(e);
+                equip.Handle(e);
             }
 
             battle.Tick(dt);
@@ -147,6 +150,7 @@ namespace IdleGame.Presentation
             fx.Tick(dt);
             hud.Tick(dt);
             panel.Tick(Time.unscaledDeltaTime);
+            equip.Tick(Time.unscaledDeltaTime);
 
             // 막대·위치는 매 프레임, 글씨는 0.1초마다 (매 프레임 문자열을 만들지 않게)
             uiTimer -= Time.unscaledDeltaTime;
@@ -278,15 +282,15 @@ namespace IdleGame.Presentation
             string[] tabNames = { "GrowTab", "EquipTab", "GachaTab", "BookTab" };
             for (int i = 0; i < tabAreas.Length; i++) tabAreas[i] = Ui.Stretch(Ui.Rect(panelArea, tabNames[i]));
             panel = new UpgradePanel(session, tabAreas[BottomTabBar.Grow], safeW, panelHeight);
-            equip = new EquipmentPanel(session, tabAreas[BottomTabBar.Equip], safeW, panelHeight);
-            gacha = new GachaPanel(session, tabAreas[BottomTabBar.Gacha], safeW, panelHeight);
+            equip = new EquipmentPanel(session, tabAreas[BottomTabBar.Equip], safeW, panelHeight, stage2);
+            gacha = new GachaPanel(session, tabAreas[BottomTabBar.Gacha], safeW, panelHeight, stage2);
             book = new CollectionPanel(session, tabAreas[BottomTabBar.Book], safeW, panelHeight);
             tabs = new BottomTabBar(rootRt, w, layout.SafeLeft, safeW, layout.SafeBottom, banner);
             tabs.Selected += ShowTab;
             tabs.Select(currentTab);
             dev = DevPanel.Enabled ? new DevPanel(session, battleArea, safeW, ResetProgress) : null;
             worldLayer.SetAsLastSibling();
-            fx = new RewardFx(worldLayer, hud, battle);
+            fx = new RewardFx(worldLayer, hud, battle) { UiSource = panelArea };   // 뽑기·합성 도감 루비는 아래 패널에서 날아오름
 
             hud.Refresh();
             goal.Refresh();

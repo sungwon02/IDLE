@@ -7,7 +7,7 @@ namespace IdleGame.Presentation
 {
     /// <summary>
     /// "뽑기" 탭 (2단계, 01 §6.6·D79): 1회·10회 뽑기 버튼(루비), 천장까지 남은 횟수, 마지막 결과 10칸, 확률표 창.
-    /// 결과 칸은 등급 색 띠와 이름, 처음 얻은 장비는 NEW 표시.
+    /// 결과 칸은 등급 색 띠와 이름, 처음 얻은 장비는 NEW 표시. 마지막 결과는 화면을 다시 만들어도 남는다 (Stage2UiState).
     /// </summary>
     public sealed class GachaPanel
     {
@@ -17,6 +17,7 @@ namespace IdleGame.Presentation
         static readonly Color CantAfford = new Color32(255, 128, 120, 255);
 
         readonly GameSession session;
+        readonly Stage2UiState state;
         readonly Text pity;
         readonly Text empty;
         readonly ItemCell[] cells = new ItemCell[MaxShown];
@@ -30,13 +31,16 @@ namespace IdleGame.Presentation
         float ratesWidth;
         float ratesViewHeight;
         bool ratesLaidOut;
-        readonly List<int> last = new List<int>();
-        readonly List<bool> lastNew = new List<bool>();
         readonly List<int> buffer = new List<int>();
+        readonly float[] costLayoutScale = new float[2];
 
-        public GachaPanel(GameSession session, RectTransform parent, float width, float height)
+        List<int> Last => state.GachaLast;
+        List<bool> LastNew => state.GachaLastNew;
+
+        public GachaPanel(GameSession session, RectTransform parent, float width, float height, Stage2UiState state)
         {
             this.session = session;
+            this.state = state;
             var panel = Ui.TopLeft(Ui.Rect(parent, "GachaPanel"), 0, 0, width, height);
 
             var title = Ui.Label(panel, "Title", 14, Ui.Text, bold: true);
@@ -48,25 +52,42 @@ namespace IdleGame.Presentation
             pity = Ui.Label(panel, "Pity", 12, Ui.SubText);
             Ui.TopLeft(pity.rectTransform, 12, 30, width - 24, 16);
 
-            // 마지막 결과 10칸 (5 × 2)
+            // 뽑기 버튼은 패널 아래에 붙인다 (논리 세로 640 같은 작은 화면에서도 탭 바에 가려지지 않게).
+            // 마지막 결과 10칸(5 × 2)은 그 위에 남은 높이에 맞춰 줄 간격을 줄이고(최대 66), 그래도 두 줄이 다 들어가지 않으면
+            // (아이패드처럼 낮은 화면) 결과 칸만 위아래로 스크롤한다
+            float by = height - 58;
+            const float gridTop = 52;
+            const float labelH = 13;
+            float avail = Mathf.Max(0, by - 4 - gridTop);
+            float slot = avail >= 2 * (44 + labelH) + 8 ? 44 : 40;
+            float rowH = slot + labelH;
+            float pitch = Mathf.Clamp(Mathf.Floor(avail - 4 - rowH), rowH + 4, 66);
+            var view = Ui.Box(panel, "Results", new Color(0, 0, 0, 0), raycast: true).rectTransform;
+            Ui.TopLeft(view, 0, gridTop, width, avail);
+            view.gameObject.AddComponent<RectMask2D>();
+            var grid = Ui.TopLeft(Ui.Rect(view, "Grid"), 0, 0, width, Mathf.Max(avail, 4 + pitch + rowH));
+            var gridScroll = view.gameObject.AddComponent<ScrollRect>();
+            gridScroll.viewport = view;
+            gridScroll.content = grid;
+            gridScroll.horizontal = false;
+            gridScroll.vertical = true;
+            gridScroll.movementType = ScrollRect.MovementType.Clamped;
+            gridScroll.scrollSensitivity = 20;
             float cellW = Mathf.Floor((width - 12) / Columns);
-            const float slot = 44;
             for (int i = 0; i < MaxShown; i++)
             {
-                var c = new ItemCell(panel, "Result" + i, slot, withLabel: true);
+                var c = new ItemCell(grid, "Result" + i, slot, withLabel: true);
                 float x = 6 + (i % Columns) * cellW + Mathf.Floor((cellW - slot) / 2);
-                float y = 56 + (i / Columns) * 66;
+                float y = 4 + (i / Columns) * pitch;
                 Ui.TopLeft(c.Root, x, y, slot, slot);
                 c.SetActive(false);
                 cells[i] = c;
             }
-            empty = Ui.Label(panel, "Empty", 12, Ui.SubText, TextAnchor.MiddleCenter);
-            Ui.TopLeft(empty.rectTransform, 0, 80, width, 40);
+            empty = Ui.Label(view, "Empty", 12, Ui.SubText, TextAnchor.MiddleCenter);
+            Ui.TopLeft(empty.rectTransform, 0, Mathf.Floor(Mathf.Max(0, avail - 40) / 2), width, 40);
             empty.text = "장비를 뽑으면 여기에 나와요\n<size=10>처음 얻은 장비는 도감에 등록되고 루비를 받아요</size>";
 
-            // 뽑기 버튼 (아래)
             float bw = Mathf.Floor((width - 18) / 2);
-            float by = Mathf.Max(196, height - 58);
             one = Button(panel, "One", "btn_blue", "1회 뽑기", () => Pull(1), 6, by, bw, out oneIcon);
             ten = Button(panel, "Ten", "btn_gold", "10회 뽑기", () => Pull(10), 12 + bw, by, bw, out tenIcon);
 
@@ -75,6 +96,7 @@ namespace IdleGame.Presentation
             Ui.Stretch(rates, 4, 2, 4, 2);
             BuildRates(rates, width - 8, height - 4);
             rates.gameObject.SetActive(false);
+            ShowResults();   // 화면을 다시 만들었으면 마지막 결과를 다시 보여 준다
         }
 
         // ------------------------------------------------------------ 확률표
@@ -152,7 +174,7 @@ namespace IdleGame.Presentation
 
             Text Cell(string s, float x, float y, float cw, Color c, bool bold, TextAnchor a)
             {
-                var t = Ui.Label(table, "Cell", 11, c, a, bold, shadow: false);
+                var t = Ui.Label(table, "Cell", 10, c, a, bold, shadow: false);   // 05 §2.1 크기 (10·12·14·18)
                 Ui.TopLeft(t.rectTransform, x, y, cw, rowH);
                 t.text = s;
                 return t;
@@ -262,12 +284,12 @@ namespace IdleGame.Presentation
             var seen = (bool[])inv.Registered.Clone();
             buffer.Clear();
             if (!session.Gacha(n, buffer)) return;
-            last.Clear();
-            lastNew.Clear();
+            Last.Clear();
+            LastNew.Clear();
             foreach (int index in buffer)
             {
-                last.Add(index);
-                lastNew.Add(!seen[index]);
+                Last.Add(index);
+                LastNew.Add(!seen[index]);
                 seen[index] = true;
             }
             ShowResults();
@@ -275,15 +297,15 @@ namespace IdleGame.Presentation
 
         void ShowResults()
         {
-            int start = Mathf.Max(0, last.Count - MaxShown);
+            int start = Mathf.Max(0, Last.Count - MaxShown);
             for (int i = 0; i < MaxShown; i++)
             {
                 int k = start + i;
-                bool on = k < last.Count;
+                bool on = k < Last.Count;
                 cells[i].SetActive(on);
-                if (on) cells[i].Set(last[k], true, lastNew[k]);
+                if (on) cells[i].Set(Last[k], true, LastNew[k]);
             }
-            empty.enabled = last.Count == 0;
+            empty.enabled = Last.Count == 0;
         }
 
         public void Refresh()
@@ -293,17 +315,19 @@ namespace IdleGame.Presentation
             Ui.SetText(pity, g.PityCount > 0
                 ? $"{EquipmentCatalog.GradeNames[g.PityMinGrade]} 이상 확정까지 <color=#FFD148>{remain}</color>회"
                 : "");
-            RefreshButton(one, oneIcon, 1, "btn_blue");
-            RefreshButton(ten, tenIcon, 10, "btn_gold");
-            empty.enabled = last.Count == 0;
+            RefreshButton(one, oneIcon, 1, "btn_blue", 0);
+            RefreshButton(ten, tenIcon, 10, "btn_gold", 1);
+            empty.enabled = Last.Count == 0;
         }
 
-        void RefreshButton(Ui.ButtonParts b, Image icon, int pulls, string style)
+        void RefreshButton(Ui.ButtonParts b, Image icon, int pulls, string style, int which)
         {
             long cost = session.GachaCost(pulls);
             bool can = session.CanGacha(pulls);
-            if (Ui.SetText(b.Sub, cost.ToString("#,0")))
+            // 비용 글씨가 바뀌었거나 잰 뒤 캔버스 배율이 바뀌면 다시 잰다 (화면을 다시 만든 직후에는 배율 1로 잼 — 성장 탭과 같은 방식)
+            if (Ui.SetText(b.Sub, cost.ToString("#,0")) || costLayoutScale[which] != Ui.CanvasScale(b.Sub))
             {
+                costLayoutScale[which] = Ui.CanvasScale(b.Sub);
                 // [루비][비용]을 한 덩어리로 가운데에
                 int tw = Mathf.CeilToInt(b.Sub.preferredWidth);
                 float bw = b.Image.rectTransform.sizeDelta.x;
