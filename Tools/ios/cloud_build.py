@@ -65,7 +65,8 @@ def check_ready_to_upload():
     login = read(GH, "api", "user", "--jq", ".login")
     if login != ACCOUNT:
         die(f"gh가 {login} 계정으로 로그인돼 있습니다. 이 프로젝트는 {ACCOUNT} 계정만 씁니다 (CLAUDE.md)")
-    changed = read("git", "status", "--porcelain", "--untracked-files=no")
+    # git status는 내용이 같아도 Unity가 줄바꿈만 다시 쓴 파일을 '바뀜'으로 표시한다 (Windows) → 내용으로 비교
+    changed = read("git", "diff", "--name-only", "HEAD")
     if changed:
         die("커밋하지 않은 변경이 있습니다. 태그가 빌드한 내용과 달라지지 않게 먼저 커밋합니다:\n" + changed)
     return read("git", "rev-parse", "HEAD")
